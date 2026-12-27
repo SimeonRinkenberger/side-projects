@@ -2,7 +2,9 @@
 DEVELOPMENT_TEAM =
 TV_ADDRESS = 192.168.40.5:8080
 SITE_SEARCH =
-// "Hey Siri, ask Couch to play…" needs this, and Xcode signed in to an Apple developer account. The installer leaves it out when it has to.
+SITE_NAME = Couch TV
+SITE_HEARD_AS = The Couch
+// Playing any title through Siri needs this, and Xcode signed in to an Apple developer account. The installer leaves it out when it has to.
 SIRI_ENTITLEMENTS = Couch.entitlements
 #include? "Local.xcconfig"
 #include? "build/WithoutSiri.xcconfig"

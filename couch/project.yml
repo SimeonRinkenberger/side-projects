@@ -44,8 +44,10 @@ targets:
         # The TV's remote is plain http on the home network.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true, NSAllowsArbitraryLoadsInWebContent: true }
         INAlternativeAppNames:
-          - { INAlternativeAppName: The Couch }
           - { INAlternativeAppName: Couch Remote }
+          # Siri takes three at most, so the site you watch on gets two: its name, and how Siri writes it down when you say it.
+          - { INAlternativeAppName: $(SITE_NAME) }
+          - { INAlternativeAppName: $(SITE_HEARD_AS) }
   CouchTests:
     type: bundle.unit-test
     platform: iOS

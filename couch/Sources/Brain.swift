@@ -69,6 +69,7 @@ final class Brain {
             ]])
             let reply = try await converse(Claude(key: key, base: claudeBase), tv: tv, apps: apps, said: said, deadline: deadline)
             lastUsed = Date()
+            if !reply.wantsAnswer, let title = Quick.title(in: said) { Titles.remember(title) }
             return reply
         } catch {
             messages = before // forget the whole failed turn, never half of one
@@ -160,7 +161,8 @@ enum Quick {
     /// "Play Arrival" → "Arrival".
     static func title(in said: String) -> String? {
         guard let m = said.wholeMatch(of: /(?i)(?:play|find|watch|put on|search for|look for)\s+(.+?)[.!?]?/) else { return nil }
-        return String(m.1)
+        let title = String(m.1)
+        return title.lowercased().contains(/^(the )?(next|previous|last|first) (one|episode|season)/) ? nil : title
     }
 
     struct Match: Equatable { let button: Button?; var times = 1; let done: String }

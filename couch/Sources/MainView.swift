@@ -25,6 +25,7 @@ struct MainView: View {
         // Asking without the entitlement crashes, and the installer may have built without it.
         let canPlay = !(Bundle.main.object(forInfoDictionaryKey: "SiriEntitlements") as? String ?? "").isEmpty
         if canPlay, INPreferences.siriAuthorizationStatus() == .notDetermined { INPreferences.requestSiriAuthorization { _ in } }
+        Task { await Titles.refresh() }
         Task {
             guard let tv = try? await TV.connect() else { return }
             Settings.tvApps = await tv.apps()

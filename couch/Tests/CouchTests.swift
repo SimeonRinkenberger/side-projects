@@ -31,6 +31,8 @@ final class CouchTests: XCTestCase {
         XCTAssertEqual(Quick.title(in: "Play Arrival."), "Arrival")
         XCTAssertEqual(Quick.title(in: "search for Tom & Jerry"), "Tom & Jerry")
         XCTAssertNil(Quick.title(in: "play"))
+        XCTAssertNil(Quick.title(in: "play the next episode"))
+        XCTAssertEqual(Quick.title(in: "play The Last of Us"), "The Last of Us")
         XCTAssertEqual(PlayRequests.clean("Interstellar with Couch"), "Interstellar")
         XCTAssertEqual(PlayRequests.clean("Arrival on the couch app"), "Arrival")
         XCTAssertEqual(PlayRequests.clean("Couch Potato"), "Couch Potato")
@@ -95,5 +97,23 @@ final class CouchTests: XCTestCase {
             XCTAssertEqual(Set(names).count, names.count)
             XCTAssertEqual(names.contains("open_on_my_site"), site)
         }
+    }
+
+    func testTitlesForSiri() {
+        XCTAssertEqual(Titles.plain("The Odyssey (2026)"), "The Odyssey")
+        XCTAssertEqual(Titles.plain("The Office: Superfan Extended Episodes"), "The Office")
+        XCTAssertEqual(Titles.plain("Dune: Part Two"), "Dune: Part Two")
+        XCTAssertEqual(Titles.plain("Spider-Man: Brand New Day"), "Spider-Man: Brand New Day")
+        let chart = """
+        {"feed":{"entry":[
+          {"im:name":{"label":"Unforgiven (1992)"},"im:artist":{"label":"Someone"},"im:contentType":{"attributes":{"term":"Movie"}}},
+          {"im:name":{"label":"From, Season 4"},"im:artist":{"label":"From"},"im:contentType":{"attributes":{"term":"TV Show"}}}]}}
+        """
+        XCTAssertEqual(Titles.titles(inChart: Data(chart.utf8)), ["Unforgiven", "From"])
+        XCTAssertEqual(Titles.titles(inChart: Data("nope".utf8)), [])
+        XCTAssertEqual(Titles.merge(["the bear", "My Home Film"], with: ["Silo", "The Bear", "silo"]), ["The Bear", "My Home Film", "Silo"])
+        XCTAssertEqual(Titles.merge([], with: (0..<500).map { "Film \($0)" }).count, Titles.most)
+        XCTAssertLessThanOrEqual(Titles.all.count, Titles.most)
+        XCTAssertEqual(Titles.all.first, "the next episode")
     }
 }

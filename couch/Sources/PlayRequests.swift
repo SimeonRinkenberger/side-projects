@@ -35,6 +35,9 @@ final class PlayRequests: NSObject, UIApplicationDelegate, INPlayMediaIntentHand
         }
     }
 
+    /// What Siri also calls Couch, such as the site you watch on.
+    static let otherNames = (Bundle.main.object(forInfoDictionaryKey: "INAlternativeAppNames") as? [[String: String]] ?? []).compactMap { $0["INAlternativeAppName"] }
+
     static func title(_ intent: INPlayMediaIntent) -> String? {
         let s = intent.mediaSearch
         let named = intent.mediaItems?.first?.title ?? s?.mediaName ?? s?.artistName ?? s?.genreNames?.first
@@ -43,6 +46,8 @@ final class PlayRequests: NSObject, UIApplicationDelegate, INPlayMediaIntentHand
 
     /// Siri sometimes takes the app's name for part of the title: "Arrival with Couch".
     static func clean(_ title: String) -> String {
-        title.replacing(/(?i)\s+(?:on|with|in|using)\s+(?:the\s+)?couch(?:\s+(?:app|remote))?\s*$/, with: "").trimmingCharacters(in: .whitespaces)
+        var t = title.replacing(/(?i)\s+(?:on|with|in|using)\s+(?:the\s+)?couch(?:\s+(?:app|remote))?\s*$/, with: "").trimmingCharacters(in: .whitespaces)
+        for name in otherNames where t.lowercased().hasSuffix(" on " + name.lowercased()) { t = String(t.dropLast(name.count + 4)) }
+        return t
     }
 }

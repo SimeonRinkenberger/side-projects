@@ -891,13 +891,17 @@ public class BrowserActivity extends Activity {
     private static final int MAX_VISITED = 150;
     private static final String COMMON = " the and for with from that this play watch put open turn show movie film find search season episode next last second first page site click your tv ";
 
-    /** Up to three pages stayed on before whose title has the words asked for, best match first, then newest. JSON. */
+    private static final java.util.regex.Pattern CARRY_ON = java.util.regex.Pattern.compile("(?i)\\b(episode|carry on|continue|left off|keep watching)\\b");
+    private static final java.util.regex.Pattern EPISODE = java.util.regex.Pattern.compile("(?i)\\bs\\d+\\W{0,3}e\\d+|\\bepisode\\b|/watch/|/episode");
+
+    /** Up to three pages stayed on before whose title has the words asked for, best match first, then newest. "The next episode" gets the last episode. JSON. */
     static String visitedBefore(android.content.Context c, String words) {
         java.util.Set<String> want = new java.util.HashSet<>(words(words));
         final java.util.Map<String, Integer> score = new java.util.LinkedHashMap<>();
         for (String line : c.getSharedPreferences("browser", MODE_PRIVATE).getString("visited", "").split("\n")) {
             String[] p = line.split("\t");
             if (p.length < 2) continue;
+            if (want.isEmpty() && score.isEmpty() && CARRY_ON.matcher(words).find() && EPISODE.matcher(p[1] + " " + p[0]).find()) score.put(line, 1);
             java.util.Set<String> has = new java.util.HashSet<>(words(p[1]));
             has.retainAll(want);
             if (!has.isEmpty()) score.put(line, has.size());

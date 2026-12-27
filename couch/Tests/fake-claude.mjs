@@ -35,9 +35,10 @@ function check(h, b) {
 const sort = x => Array.isArray(x) ? x.map(sort) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sort(x[k])])) : x;
 
 // Works through a site by what the pages say, the way Claude would.
-function usePages(said, results, tv) {
+function usePages(said, results, tv, clicked) {
   if (!results.length) {
     const before = tv.match(/<seen>\n[^\n]*?(https?:\/\/\S+)/)?.[1];
+    if (said.includes('next episode') && tv.includes('/watch/tv/') && !tv.includes('Page: Example')) return ['tool_use', [use('read_page', {})]];
     if (said.includes('shop')) return ['tool_use', [use('open_link', { url: 'http://127.0.0.1:18091/' }), use('read_page', {})]];
     return ['tool_use', [before && !said.includes('start over') ? use('open_link', { url: before }) : use('open_on_my_site', { title: 'Paradise' })]];
   }
@@ -45,6 +46,7 @@ function usePages(said, results, tv) {
   const number = l => +(page.match(new RegExp(`\\[(\\d+)\\] \\w+ ${l}`))?.[1] ?? 0);
   if (page.includes('theirs to press')) return ['end_turn', [text('It’s ready. Press Buy now with the remote.')]];
   if (page.includes('private box')) return ['tool_use', [use('click', { number: 5 })]];
+  if (said.includes('next episode') && !clicked) return ['tool_use', [use('click', { number: number('Next episode') })]];
   if (/video (playing|still loading)/.test(page) || page.includes('watching')) return ['end_turn', [text(`${page.match(/Title: (.*?) - /)[1]} is playing.`)]];
   if (said.includes('shop')) {
     if (!page.includes('typed Ann')) return ['tool_use', [use('fill_box', { number: number('Name'), text: 'Ann' })]];
@@ -80,7 +82,7 @@ function answer(b) {
     : ['tool_use', [use('search_in_app', { package: app('YouTube'), query: 'lo-fi beats' }), use('sleep_timer', { minutes: 45 })]];
   if (said.includes('made up')) return results.some(r => r.is_error) ? ['end_turn', [text('I couldn’t find a real page for that.')]]
     : ['tool_use', [use('open_link', { url: 'https://example.org/not-a-real-page' })]];
-  if (/paradise|shop|slow/.test(said)) return usePages(said, results, users.at(-1).content[0].text);
+  if (/paradise|shop|slow|next episode/.test(said)) return usePages(said, results, users.at(-1).content[0].text, JSON.stringify(b.messages.at(-2) ?? "").includes('"click"'));
   if (said.includes('refuse')) return ['refusal', []];
   return ['end_turn', [text('Okay.')]];
 }
@@ -90,21 +92,22 @@ function answer(b) {
 const html = (title, body) => `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>${title}</title><body style="font:20px sans-serif">${body}`;
 http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x');
-  const series = `<h1>Paradise</h1><button>Add to list</button><div id=list></div><script>
+  const series = first => `<h1>Paradise</h1><button>Add to list</button><div id=list></div><script>
     list.innerHTML = [1, 2, 3].map(n => '<div role=button style="height:120px" onclick="go(' + n + ')">Episode ' + n + '</div>').join('');
     function go(n) {
       history.pushState(0, '', '/watch/tv/7/1/' + n);
       document.title = 'Paradise episode ' + n + ' - Stand-in';
-      document.body.innerHTML = '<video autoplay muted width=600 height=300></video><button>Next episode</button>';
+      document.body.innerHTML = '<video autoplay muted width=600 height=300></video><button onclick="go(' + (n + 1) + ')">Next episode</button>';
       const c = document.createElement('canvas'), g = c.getContext('2d');
       setInterval(() => g.fillRect(0, 0, 9, Math.random() * 9), 100);
       document.querySelector('video').srcObject = c.captureStream(5);
-    }</script>`;
+    }
+    ${first ? `go(${first})` : ''}</script>`;
   const body = u.pathname === '/search' ? html('Search - Stand-in', `<div id=notice style="position:fixed;inset:0;background:#fffe;padding:80px">We value your privacy
       <button onclick="notice.remove()">Accept all</button> <button onclick="notice.remove()">Reject all</button></div>
       <a href="/series/7"><img alt="Paradise 2025 series" width=100 height=150></a> <a href="/series/8"><img alt="Death in Paradise 2011 series" width=100 height=150></a>`)
-    : u.pathname.startsWith('/series/') ? html('Paradise - Stand-in', series)
-    : u.pathname.startsWith('/watch/') ? html(`Paradise episode ${u.pathname.split('/').pop()} - Stand-in`, 'watching')
+    : u.pathname.startsWith('/series/') ? html('Paradise - Stand-in', series())
+    : u.pathname.startsWith('/watch/') ? html('Paradise - Stand-in', series(+u.pathname.split('/').pop()))
     : html('Shop', `<label>Name <input oninput="out.textContent='typed '+this.value"></label> <select aria-label=Size onchange="out.textContent+=', chose '+this.value"><option>Small<option>Large</select>
       <input type=password placeholder=Password value=secret-word> <input placeholder="Card number"> <button onclick="out.textContent='BOUGHT'">Buy now</button><p id=out>`);
   r.writeHead(200, { 'content-type': 'text/html' });

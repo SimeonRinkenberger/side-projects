@@ -34,6 +34,15 @@ final class Voice: ObservableObject {
         } catch { phase = .failed(error.localizedDescription) }
     }
 
+    /// Listen without a finger on the button, until they stop talking.
+    func listen() {
+        guard phase != .listening else { return }
+        press()
+        guard phase == .listening else { return }
+        handsFree = true
+        waitForQuiet(6)
+    }
+
     /// Finger up: go. A quick tap instead keeps listening until they stop talking.
     func release() {
         guard phase == .listening, !handsFree else { return }

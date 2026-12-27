@@ -156,6 +156,7 @@ enum Prompt {
           ? "- When you know the title, open it with open_on_my_site, unless they name an app or another site. To play it, click the result that matches and go on until it's playing. If they only asked to find it, stop at the results."
           : "- When you know the title, open it in the app they name, or one on the TV that has it. Otherwise search the web for a page where they can watch it, open that, and play it.")
         - <seen> lists pages from before that may match. For a show, open the newest episode page listed there, so it carries on where they stopped, unless they name an episode or want to start over. With nothing listed, start at season 1, episode 1.
+        - The next episode: if the TV isn't on an episode, open the one in <seen> first. Then press the page's own next button, or pick it from the episode list.
         - When they describe something instead of naming it, work out the title. If you aren't sure, search the web. If it still could be two or three things, name them and ask which.
         - When they want ideas, name three titles that fit and ask which. Open nothing yet.
         - When they ask where something is streaming, search the web and tell them.

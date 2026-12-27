@@ -6,3 +6,6 @@ TV_ADDRESS = 192.168.40.5:8080
 // Optional: the search page of the site you watch on, with {title} where the title goes.
 // "/$()/" is how xcconfig files spell "//", which would otherwise start a comment.
 SITE_SEARCH = https:/$()/example.com/search?q={title}
+// Optional: what you call that site, so "Hey Siri, play Arrival on Example" goes to Couch, and how Siri tends to hear it.
+SITE_NAME = Example
+SITE_HEARD_AS = Eggs ample

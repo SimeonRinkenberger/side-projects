@@ -90,6 +90,14 @@ final class EndToEndTests: XCTestCase {
         _ = try await tv { $0.url.contains("example.com") }
         let again = try await brain.handle("Play Paradise")
         XCTAssertEqual(again.text, "Paradise episode 2 is playing.")
+        // The next one, from the episode itself and then from somewhere else.
+        let next = await AskCouch.answer(QuickButton.nextEpisode.rawValue, brain: brain)
+        XCTAssertEqual(next.text, "Paradise episode 3 is playing.")
+        try await Task.sleep(for: .seconds(5))
+        _ = try await brain.handle("example.com")
+        _ = try await tv { $0.url.contains("example.com") }
+        let later = try await brain.handle("Play the next episode")
+        XCTAssertEqual(later.text, "Paradise episode 4 is playing.")
     }
 
     func testFillsInAPageButLeavesBuyingToThem() async throws {

@@ -39,9 +39,11 @@ build() {
 build || {
   # Siri's "play" permission needs Xcode signed in. Everything else works without it.
   if grep -qi "error:.*siri" "$OUT/build.log"; then
-    NOTE="Left out: \"Hey Siri, ask Couch to play...\". To add it, sign in at Xcode > Settings > Apple Accounts, then run this again."
+    NOTE="Siri will know about 170 titles. For any title, sign in at Xcode > Settings > Apple Accounts, then run this again."
     # In a file, because Xcode checks permissions without looking at settings from the command line.
     echo "SIRI_ENTITLEMENTS =" > build/WithoutSiri.xcconfig
+    # Otherwise Siri offers it every "play" and then says Couch isn't set up for that.
+    /usr/libexec/PlistBuddy -c "Delete :INIntentsSupported" -c "Delete :INSupportedMediaCategories" Info.plist
     build
   else false; fi
 } || {

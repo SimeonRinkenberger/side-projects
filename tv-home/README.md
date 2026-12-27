@@ -117,8 +117,8 @@ The address handling is tested in an emulator.
 - **Voice can use web pages.** For the Couch app, the browser can hand over a page as text with everything clickable numbered,
   then click, fill in and scroll by number. It refuses buttons that buy, sign in, send or post when their wording says so, and never
   shares or fills password and card boxes.
-- **It remembers the last 150 pages it stayed on**, so "play Paradise" goes back to the episode you left. That list stays on the TV;
-  Couch can only ask for pages matching a title.
+- **It remembers the last 150 pages it stayed on**, so "play Paradise" goes back to the episode you left, and "the next episode"
+  knows which one that is. That list stays on the TV; Couch can only ask for pages matching a title, or the last three episodes.
 - **Other websites can't reach the remote.** A web page open on a phone or computer at home can no longer connect to it.
 
 Tested in an emulator, not yet on the TV. Limits: anyone on your Wi-Fi can use the remote, and that now includes reading the page that's open.
