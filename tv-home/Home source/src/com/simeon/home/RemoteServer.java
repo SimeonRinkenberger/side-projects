@@ -609,14 +609,17 @@ final class RemoteServer {
      * Without this it suspends in standby and leaves the network. Costs some standby power.
      */
     private void stayReachable() {
-        PowerManager.WakeLock cpu = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "home:reachable");
-        cpu.acquire();
+        cpuLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "home:reachable");
+        cpuLock.acquire();
         WifiManager wifi = (WifiManager) app.getSystemService(Context.WIFI_SERVICE);
-        if (wifi != null) wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "home:reachable").acquire();
-        locks = cpu;
+        if (wifi == null) return;
+        wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "home:reachable");
+        wifiLock.acquire();
     }
 
-    private PowerManager.WakeLock locks; // kept so it is never garbage-collected, which would release it
+    // Both kept: a lock nobody holds on to is garbage-collected, and that releases it.
+    private PowerManager.WakeLock cpuLock;
+    private WifiManager.WifiLock wifiLock;
 
     @SuppressWarnings("deprecation")
     private void wake() {
