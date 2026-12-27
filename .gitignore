@@ -1,0 +1,16 @@
+.DS_Store
+# Build output
+build/
+*.apk
+*.idsig
+# Signing keys and secrets never go to GitHub
+*.keystore
+*.jks
+*.p12
+*.pem
+.env
+.env.*
+!.env.example
+*key*.rtf
+# Diagnostic dumps from the TV
+diag.txt
