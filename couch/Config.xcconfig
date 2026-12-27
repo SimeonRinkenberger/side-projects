@@ -1,0 +1,5 @@
+// Yours go in Local.xcconfig (not in git): copy Local.example.xcconfig and fill it in.
+DEVELOPMENT_TEAM =
+TV_ADDRESS = 192.168.40.5:8080
+SITE_SEARCH =
+#include? "Local.xcconfig"

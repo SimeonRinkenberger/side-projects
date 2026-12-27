@@ -5,6 +5,7 @@ One home for small, random things, so each doesn't need its own repository. Ever
 | Project | What it is |
 |---|---|
 | [tv-home](tv-home/) | Custom home screen, ad-blocking browser and phone remote for a Philips Android TV |
+| [couch](couch/) | iPhone app that runs that TV by voice, with Siri and Claude Haiku |
 
 ## Adding one
 

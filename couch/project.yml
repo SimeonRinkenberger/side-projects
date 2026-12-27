@@ -1,0 +1,56 @@
+name: Couch
+options:
+  bundleIdPrefix: com.simeon
+  deploymentTarget: { iOS: "26.0" }
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Couch:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.simeon.couch
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Couch
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: { UIColorName: Night }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+        DefaultTVAddress: $(TV_ADDRESS)
+        DefaultSiteSearch: $(SITE_SEARCH)
+        NSMicrophoneUsageDescription: Couch listens while you hold the button, so you can talk to the TV.
+        NSSpeechRecognitionUsageDescription: Couch turns what you say into text to work out what the TV should do.
+        NSLocalNetworkUsageDescription: Couch controls the TV over your Wi-Fi.
+        # The TV's remote is plain http on the home network.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true, NSAllowsArbitraryLoadsInWebContent: true }
+        INAlternativeAppNames:
+          - { INAlternativeAppName: The Couch }
+          - { INAlternativeAppName: Couch Remote }
+  CouchTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: Couch }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.simeon.couch.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Couch:
+    build: { targets: { Couch: all, CouchTests: [test] } }
+    test: { targets: [CouchTests] }

@@ -1,6 +1,7 @@
 package com.simeon.home;
 
 import android.accessibilityservice.AccessibilityService;
+import android.app.SearchManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -16,13 +17,19 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.media.AudioManager;
+import android.net.Uri;
+import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Base64;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -76,7 +83,18 @@ final class RemoteServer {
         for (int k : new int[]{KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_CHANNEL_UP,
                 KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_MENU,
-                KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE}) BROWSER_KEYS.add(k);
+                KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE,
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP,
+                KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD}) BROWSER_KEYS.add(k);
+    }
+
+    /** Apps whose search page opens from a web address; others are tried with Android's own search request. */
+    private static final Map<String, String> APP_SEARCH = new HashMap<>();
+    static {
+        APP_SEARCH.put("com.google.android.youtube.tv", "https://www.youtube.com/results?search_query=");
+        APP_SEARCH.put("com.google.android.youtube", "https://www.youtube.com/results?search_query=");
+        APP_SEARCH.put("com.netflix.ninja", "https://www.netflix.com/search?q=");
+        APP_SEARCH.put("com.amazon.amazonvideo.livingroom", "https://app.primevideo.com/search?phrase=");
     }
 
     private static RemoteServer instance;
@@ -105,10 +123,13 @@ final class RemoteServer {
         } catch (PackageManager.NameNotFoundException notAnActivity) { }
     }
 
-    /** The TV just woke up: make sure the key helper is still there. */
+    /** The screen went on or off. */
+    static void power() { changed(); }
+
+    /** The TV just woke up: make sure the key helper is still there, and drop a sleep timer set before it was turned off. */
     static void woke() {
         final RemoteServer r = instance;
-        if (r != null) r.worker.post(new Runnable() { public void run() { r.ensureHelper(); } });
+        if (r != null) r.worker.post(new Runnable() { public void run() { r.sleepIn(0); r.ensureHelper(); } });
     }
 
     /** The address to give the phone, e.g. http://192.168.40.5:8080, or null when the TV is offline. */
@@ -125,6 +146,7 @@ final class RemoteServer {
     }
 
     private final Context app;
+    private final PowerManager power;
     private final Handler worker;    // commands, key repeats and helper I/O, in order, off the main thread
     private final ExecutorService launcher = Executors.newSingleThreadExecutor(); // waits on adb, which can take a while
     private final List<Client> clients = new CopyOnWriteArrayList<>();
@@ -138,9 +160,12 @@ final class RemoteServer {
     private long lastLaunch = -RELAUNCH_GAP;
     private Socket helperSocket;
     private OutputStream helperOut;
+    private long sleepAt; // when the sleep timer ends (elapsedRealtime), 0 when it's off. Worker thread.
 
     private RemoteServer(Context c) {
         app = c;
+        power = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        stayReachable();
         HandlerThread t = new HandlerThread("remote");
         t.start();
         worker = new Handler(t.getLooper());
@@ -435,10 +460,13 @@ final class RemoteServer {
             BrowserActivity b = BrowserActivity.live;
             JSONObject o = new JSONObject()
                 .put("t", "state")
+                .put("v", 5) // from 5 on, commands with an id are answered, and "sleep" and "search" exist
+                .put("on", power.isInteractive())
                 .put("app", b != null ? "Browser" : fgLabel)
                 .put("pkg", fgPkg)
                 .put("browser", b != null)
                 .put("helper", helper);
+            if (sleepAt > 0) o.put("sleepMin", (int) Math.ceil(Math.max(0, sleepAt - SystemClock.elapsedRealtime()) / 60000.0));
             if (b != null) o.put("url", b.pageUrl).put("title", b.pageTitle).put("editing", b.editing);
             return o.toString();
         } catch (JSONException e) {
@@ -452,7 +480,11 @@ final class RemoteServer {
         JSONObject j;
         try { j = new JSONObject(text); } catch (JSONException e) { return; }
         BrowserActivity b = BrowserActivity.live;
-        switch (j.optString("t")) {
+        String result = "ok";
+        String type = j.optString("t");
+        // Counts as using the TV, so the home guard doesn't cover what's about to open with Home after waking it.
+        if (!type.equals("hello") && !type.equals("wake")) HomeGuard.lastKey = SystemClock.uptimeMillis();
+        switch (type) {
             case "hello":
                 c.sendText(state());
                 break;
@@ -497,8 +529,26 @@ final class RemoteServer {
                 open(j.optString("q"));
                 break;
             case "launch":
-                launch(j.optString("pkg"));
+                if (!launch(j.optString("pkg"))) result = "missing";
                 break;
+            case "search":
+                result = search(j.optString("pkg"), j.optString("q"));
+                break;
+            case "wake":
+                wake();
+                break;
+            case "sleep":
+                if (j.optInt("min") > 0 && !canSleep()) { result = "unavailable"; break; }
+                sleepIn(j.optInt("min"));
+                break;
+            default:
+                result = "unknown";
+        }
+        // The voice app numbers its commands so it can say whether they worked; the remote page doesn't.
+        if (j.has("id")) {
+            try {
+                c.sendText(new JSONObject().put("t", "ack").put("id", j.opt("id")).put("result", result).toString());
+            } catch (JSONException ignored) { }
         }
     }
 
@@ -514,24 +564,109 @@ final class RemoteServer {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
-    private void launch(String pkg) {
+    /** False when that app isn't on the TV or won't open. */
+    private boolean launch(String pkg) {
         Intent i;
-        if (pkg.equals("home")) { HomeGuard.showHome(app); return; }
+        if (pkg.equals("home")) { HomeGuard.showHome(app); return true; }
         if (pkg.equals("browser")) i = new Intent(app, BrowserActivity.class);
         else if (pkg.equals("settings")) i = new Intent(Settings.ACTION_SETTINGS);
         else {
             PackageManager pm = app.getPackageManager();
             i = pm.getLeanbackLaunchIntentForPackage(pkg);
             if (i == null) i = pm.getLaunchIntentForPackage(pkg);
-            if (i == null) return;
+            if (i == null) return false;
             i.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         }
+        return start(i);
+    }
+
+    private boolean start(Intent i) {
         try {
             app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
         } catch (Exception e) {
-            Log.w(TAG, "launch " + pkg + ": " + e);
+            Log.w(TAG, "start " + i + ": " + e);
+            return false;
         }
     }
+
+    /** Searches inside an app: "ok", "opened" when the app only opened (it takes no searches from outside), or "missing". */
+    private String search(String pkg, String q) {
+        List<Intent> tries = new ArrayList<>();
+        if (APP_SEARCH.containsKey(pkg)) tries.add(new Intent(Intent.ACTION_VIEW, Uri.parse(APP_SEARCH.get(pkg) + Uri.encode(q))));
+        tries.add(new Intent(Intent.ACTION_SEARCH).putExtra(SearchManager.QUERY, q));
+        for (Intent i : tries) {
+            i.setPackage(pkg);
+            if (i.resolveActivity(app.getPackageManager()) != null && start(i)) return "ok";
+        }
+        return launch(pkg) ? "opened" : "missing";
+    }
+
+    // ---- Turning on from the phone ----
+
+    /**
+     * Keeps the processor and Wi-Fi up while the screen is off, so the phone can still reach the TV to turn it on.
+     * Without this it suspends in standby and leaves the network. Costs some standby power.
+     */
+    private void stayReachable() {
+        PowerManager.WakeLock cpu = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "home:reachable");
+        cpu.acquire();
+        WifiManager wifi = (WifiManager) app.getSystemService(Context.WIFI_SERVICE);
+        if (wifi != null) wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "home:reachable").acquire();
+        locks = cpu;
+    }
+
+    private PowerManager.WakeLock locks; // kept so it is never garbage-collected, which would release it
+
+    @SuppressWarnings("deprecation")
+    private void wake() {
+        if (power.isInteractive()) return;
+        power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE,
+            "home:wake").acquire(5000);
+        // The remote's own route too, for firmware that ignores apps.
+        if (helperSend("key " + KeyEvent.KEYCODE_WAKEUP + " down 0")) helperSend("key " + KeyEvent.KEYCODE_WAKEUP + " up 0");
+    }
+
+    // ---- Sleep timer (worker thread) ----
+
+    /** Whether anything here can turn the TV off: the key helper, or (Android 9+) the home guard. */
+    private boolean canSleep() {
+        return helperOut != null || helperConnect() || (Build.VERSION.SDK_INT >= 28 && HomeGuard.instance != null);
+    }
+
+    /** Turns the TV off in this many minutes; 0 cancels. */
+    private void sleepIn(int minutes) {
+        worker.removeCallbacks(sleepWarning);
+        worker.removeCallbacks(sleepNow);
+        boolean wasOn = sleepAt > 0;
+        sleepAt = 0;
+        if (minutes > 0) {
+            long ms = Math.min(minutes, 12 * 60) * 60000L;
+            sleepAt = SystemClock.elapsedRealtime() + ms;
+            if (ms > 60000) worker.postDelayed(sleepWarning, ms - 60000);
+            worker.postDelayed(sleepNow, ms);
+        }
+        if (wasOn || sleepAt > 0) changed();
+    }
+
+    private final Runnable sleepWarning = new Runnable() {
+        @Override public void run() {
+            new Handler(Looper.getMainLooper()).post(new Runnable() {
+                @Override public void run() { Toast.makeText(app, "Turning off in 1 minute", Toast.LENGTH_LONG).show(); }
+            });
+        }
+    };
+
+    private final Runnable sleepNow = new Runnable() {
+        @Override public void run() {
+            sleepAt = 0;
+            changed();
+            // SLEEP rather than POWER, which would turn the TV back on if it were already off.
+            if (helperSend("key " + KeyEvent.KEYCODE_SLEEP + " down 0")) helperSend("key " + KeyEvent.KEYCODE_SLEEP + " up 0");
+            else if (Build.VERSION.SDK_INT >= 28 && HomeGuard.instance != null)
+                HomeGuard.instance.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN);
+        }
+    };
 
     // ---- Keys ----
 
@@ -645,11 +780,13 @@ final class RemoteServer {
             @Override public void run() {
                 String result = "unavailable";
                 try {
+                    // First, two settings that keep the TV on Wi-Fi with its screen off (see stayReachable).
                     // The trailing sleep keeps the shell alive until setsid has detached the helper: when the shell
                     // exits, adbd ends the session and would take a not-yet-detached helper down with it.
                     // Stops a helper left from an earlier install first. Neither Injecto[r] nor Inj""ector matches
                     // the pattern as written, so pkill can't hit this shell's own command line.
-                    String out = Adb.shell(app, "pkill -f 'com.simeon.home.Injecto[r]'; sleep 0.3; S=$(command -v setsid);"
+                    String out = Adb.shell(app, "settings put global wifi_sleep_policy 2; dumpsys deviceidle whitelist +" + app.getPackageName() + " >/dev/null 2>&1;"
+                        + " pkill -f 'com.simeon.home.Injecto[r]'; sleep 0.3; S=$(command -v setsid);"
                         + " CLASSPATH=" + apk + " $S nohup app_process / com.simeon.home.Inj\"\"ector " + token
                         + " </dev/null >/data/local/tmp/home-remote.log 2>&1 & sleep 2", 90000, new Runnable() {
                             @Override public void run() { setHelper("allow"); }

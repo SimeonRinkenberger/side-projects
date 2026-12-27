@@ -65,6 +65,7 @@ public class HomeGuard extends AccessibilityService {
             if (id != Display.DEFAULT_DISPLAY) return;
             int state = displays.getDisplay(id).getState();
             if (state == Display.STATE_ON && last != Display.STATE_ON) onWake();
+            if (state != last) RemoteServer.power();
             last = state;
         }
 

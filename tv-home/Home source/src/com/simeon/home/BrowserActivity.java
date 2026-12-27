@@ -16,6 +16,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -318,6 +319,7 @@ public class BrowserActivity extends Activity {
             @Override public void onPageStarted(WebView v, String url, Bitmap favicon) {
                 blockedCount.set(0);
                 shield.post(showBlocked);
+                pausedInFrame = false;
                 showAddress(url);
                 pageUrl = shown(url);
                 pageTitle = "";
@@ -456,8 +458,67 @@ public class BrowserActivity extends Activity {
             case KeyEvent.KEYCODE_BACK:
                 if (!down) back();
                 return true;
+
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_STOP:
+                if (down && e.getRepeatCount() == 0) media(code);
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                if (down && e.getRepeatCount() % 5 == 0) media(code); // held: a step about three times a second
+                return true;
         }
         return super.dispatchKeyEvent(e);
+    }
+
+    // ---- Playback: web pages don't get the remote's play and pause keys, so these act on the page's video ----
+
+    /**
+     * Acts on the page's main player. Players inside another site's frame are out of its reach, so there it moves the
+     * keyboard to the biggest frame and answers "frame".
+     */
+    private static final String MEDIA = "(function(act){var all=[],frames=[];"
+        + "(function look(d){[].push.apply(all,d.querySelectorAll('video,audio'));"
+        + "[].forEach.call(d.querySelectorAll('iframe'),function(f){try{look(f.contentDocument)}catch(e){frames.push(f)}})})(document);"
+        + "function area(m){return m.offsetWidth*m.offsetHeight}"
+        + "function big(a,b){return area(b)-area(a)}"
+        + "all=all.filter(function(m){return m.currentSrc&&!(m.muted&&frames.length)});" // a muted preview isn't what they're watching
+        + "var m=all.sort(function(a,b){return a.paused-b.paused||big(a,b)})[0];"
+        + "if(!m){var f=frames.sort(big)[0];if(!f)return 'none';"
+        + "if(document.activeElement.tagName!='IFRAME')f.focus();return 'frame'}"
+        + "if(act=='toggle')act=m.paused?'play':'pause';"
+        + "if(act=='play')m.play();else if(act=='pause')m.pause();else m.currentTime+=act;return 'done'})";
+
+    private void media(final int code) {
+        final String act;
+        switch (code) {
+            case KeyEvent.KEYCODE_MEDIA_PLAY: act = "'play'"; break;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: act = "'toggle'"; break;
+            case KeyEvent.KEYCODE_MEDIA_REWIND: act = "-10"; break;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: act = "10"; break;
+            default: act = "'pause'";
+        }
+        web.evaluateJavascript(MEDIA + "(" + act + ")", new android.webkit.ValueCallback<String>() {
+            @Override public void onReceiveValue(String found) {
+                if ("\"frame\"".equals(found)) mediaInFrame(code);
+            }
+        });
+    }
+
+    /** Set after pausing a player in a frame. The sound can't tell: its channel stays open for a while after a pause. */
+    private boolean pausedInFrame;
+
+    /** Presses the shortcuts nearly every web player shares: space to play or pause, arrows to skip. */
+    private void mediaInFrame(int code) {
+        if (code == KeyEvent.KEYCODE_MEDIA_REWIND) { typeKey(KeyEvent.KEYCODE_DPAD_LEFT); return; }
+        if (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) { typeKey(KeyEvent.KEYCODE_DPAD_RIGHT); return; }
+        boolean playing = !pausedInFrame && ((AudioManager) getSystemService(Context.AUDIO_SERVICE)).isMusicActive();
+        boolean play = code == KeyEvent.KEYCODE_MEDIA_PLAY || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && !playing;
+        if (play == playing) return;
+        typeKey(KeyEvent.KEYCODE_SPACE);
+        pausedInFrame = !play;
     }
 
     private void countBlocked() {
@@ -542,6 +603,7 @@ public class BrowserActivity extends Activity {
     }
 
     private void click() {
+        pausedInFrame = false; // may have pressed play on the page itself
         sendMouse(MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_FINGER, InputDevice.SOURCE_TOUCHSCREEN);
         handler.postDelayed(new Runnable() {
             @Override public void run() {

@@ -70,7 +70,7 @@ On your phone (same Wi-Fi), open **http://192.168.40.5:8080**, then Share → **
 The address is also shown at the bottom of the TV's home screen. If the TV's IP ever changes, that line shows the new one.
 
 - **Remote:** D-pad (hold to repeat) or **Swipe** mode (swipe to move, tap = OK, hold = long-press OK), Back / Home / Menu,
-  volume, mute, channel, number pad, input, settings, info, power (off only), media keys.
+  volume, mute, channel, number pad, input, settings, info, power, media keys.
 - **Touchpad** (for the TV's browser; switches to it by itself when the browser opens): drag to move the pointer
   (faster flicks go farther), tap to click, two fingers to scroll (with momentum), or use the strip on the right edge.
   Hold, then drag, to grab sliders such as a video's progress bar. Address bar, back/forward/reload/start page/zoom, pointer speed.
@@ -92,15 +92,28 @@ How it works: the home app (kept running by the home screen guard) serves the pa
 other apps, so it starts a small helper as the TV's "shell" user through the TV's own network debugging (port 5555,
 which is already on). The helper only listens inside the TV. It restarts by itself after a reboot or app update.
 
-Limits: the phone **can't turn the TV on** (the TV drops off Wi-Fi in standby); it can turn it off. Anyone on your Wi-Fi
-can open the remote page, like most TV remote apps.
+Limits: anyone on your Wi-Fi can open the remote page, like most TV remote apps.
+
+## Version 5 (added Dec 27, 2026): tested in an emulator, not yet on the TV
+
+Made for the [Couch](../couch/) voice app; the phone page gets the new parts too.
+
+- **Turn on from the phone.** Until now the TV dropped off Wi-Fi in standby, so nothing could reach it. The app now keeps the
+  processor and Wi-Fi awake with the screen off, which uses some standby power. The page's power button turns green
+  when the TV is off. Whether this TV's own standby allows it can only be checked on the TV. If it doesn't, look for
+  "Wi-Fi wake" or "WoWLAN" under Settings > Network, or use an infrared blaster.
+- **Sleep timer**, up to 12 hours, with a warning a minute before. Turning the TV off and on cancels it.
+- **Search inside an app:** YouTube, Netflix and Prime Video open at the results. Others get Android's standard search, or just open.
+- **Play, pause and skip work on web video**, from the phone, the TV's own remote and by voice. Players inside another site's frame
+  get the usual shortcuts (space and arrows), so the odd one may ignore them.
+- The phone page fits shorter screens.
 
 ## Files
 
 - `Install Home Screen.command` — install/update the app, turn off the stock launcher, switch on the guard, check it.
 - `Undo Fix TV.command` — put everything back to factory: stock launcher and apps on, guard off, custom app removed, restart.
 - `Diagnose TV.command` — read-only; saves `diag.txt` for Claude to read if something misbehaves.
-- `Home.apk` — the built app (v4.0). `_archive/Home v3.apk` is the version before the phone remote.
+- `Home.apk` — the built app (v5.0). `_archive/Home v3.apk` is the version before the phone remote.
 - `Home source/` — the app's source code. Rebuild with `Home source/build.sh`.
   **Keep `home.keystore`**: the TV only accepts updates signed with the same key.
 - `disabled.txt` / `removed.txt` / `packages-before.txt` — what was turned off, for Undo.

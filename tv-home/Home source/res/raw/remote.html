@@ -36,12 +36,13 @@ header{display:flex;align-items:center;gap:12px;padding:calc(var(--safe-t) + 12p
 .status b{display:block;font-weight:400;font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .power{width:46px;height:46px;border-radius:50%;background:#ff3d3d22;color:#ff7a6a;display:grid;place-items:center;border:1px solid #ff6a5a44}
 .power:active{background:#ff3d3d55}
+.power.go{background:#3ddc8424;color:#7ff0b4;border-color:#3ddc8466}
 
 .banner{margin:0 16px 8px;padding:10px 14px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);color:var(--dim);font-size:13.5px}
 .banner b{color:var(--text);font-weight:600}
 .banner.warn{border-color:#ff6a3d55;background:#ff6a3d18}
 
-main{flex:1;min-height:0;position:relative}
+main{flex:1;min-height:0;position:relative;container-type:size}
 .view{position:absolute;inset:0;display:flex;flex-direction:column;overflow-y:auto;padding:4px 18px 14px}
 .view[hidden]{display:none}
 
@@ -55,7 +56,7 @@ main{flex:1;min-height:0;position:relative}
 .seg button.on{background:var(--panel2);color:var(--text);box-shadow:0 0 0 1px #ffffff22}
 
 .pad-wrap{display:flex;justify-content:center;margin:2px 0 16px}
-.ring{--rot:0deg;position:relative;width:min(74vw,272px);aspect-ratio:1;border-radius:50%;
+.ring{--rot:0deg;position:relative;width:min(74vw,272px,var(--pad,272px));aspect-ratio:1;border-radius:50%;
   background:radial-gradient(circle,#ffffff08 0 58%,transparent 59%),linear-gradient(160deg,#23244a,#14152b);
   border:1px solid var(--line);box-shadow:0 18px 40px #0008,inset 0 1px 0 #ffffff14;touch-action:none}
 .ring::before{content:"";position:absolute;inset:0;border-radius:50%;opacity:0;transition:opacity .08s;
@@ -72,7 +73,7 @@ main{flex:1;min-height:0;position:relative}
   display:grid;place-items:center;font-weight:600;letter-spacing:.08em;font-size:15px;box-shadow:0 6px 18px #0007}
 .ring.okp .ok{background:var(--ember);border-color:var(--ember);color:#fff}
 
-.swipe{width:100%;height:min(74vw,272px);border-radius:28px;background:linear-gradient(160deg,#20214a,#14152b);border:1px solid var(--line);
+.swipe{width:100%;height:min(74vw,272px,var(--pad,272px));border-radius:28px;background:linear-gradient(160deg,#20214a,#14152b);border:1px solid var(--line);
   display:grid;place-items:center;color:var(--dim);font-size:13.5px;text-align:center;touch-action:none;position:relative;overflow:hidden}
 .swipe .glow{position:absolute;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle,#FF6A3D55,transparent 70%);pointer-events:none;opacity:0;transform:translate(-50%,-50%);transition:opacity .2s}
 
@@ -92,6 +93,12 @@ main{flex:1;min-height:0;position:relative}
 .media button{flex:1;height:50px;border-radius:16px;display:grid;place-items:center}
 .media button:active{background:var(--ember-soft)}
 .media svg.i{fill:currentColor;stroke-width:1.2}
+/* Short screens, such as inside the Couch app with its voice bar: tighten up so volume and playback stay in view. */
+@container (max-height:674px){
+  .view{--pad:max(176px,calc(100cqh - 352px))}
+  .chips{margin-bottom:8px} .pad-wrap{margin:0 0 12px} .row{margin-bottom:10px}
+  .btn{width:54px;height:54px} .btn.sm{width:48px;height:48px} .mid{gap:10px} .rock{height:120px} .media button{height:46px}
+}
 
 /* --- Touchpad --- */
 .urlbar{display:flex;gap:8px;margin-bottom:10px}
@@ -190,7 +197,7 @@ nav button.on{color:var(--ember)}
     <small><span class="dot" id="dot"></span><span id="conn">Connecting</span></small>
     <b id="appname">TV</b>
   </div>
-  <button class="power" data-key="26" aria-label="Power"><svg class="i"><use href="#i-power"/></svg></button>
+  <button class="power" id="power" aria-label="Turn off"><svg class="i"><use href="#i-power"/></svg></button>
 </header>
 <div class="banner warn" id="offline" hidden>Can't reach the TV. It may be off or asleep: turn it on with its remote and this page reconnects by itself.</div>
 <div class="banner" id="helper" hidden></div>
@@ -351,8 +358,11 @@ const HELPER_TEXT = {
 };
 function render() {
   $('#dot').classList.toggle('on', connected);
-  $('#conn').textContent = connected ? 'Connected' : 'Connecting';
-  $('#appname').textContent = connected ? (state.browser ? (state.title || 'Browser') : (state.app || 'TV')) : 'TV Remote';
+  const off = connected && state.on === false;
+  $('#conn').textContent = off ? 'TV is off' : connected ? 'Connected' : 'Connecting';
+  $('#power').classList.toggle('go', off);
+  $('#power').setAttribute('aria-label', off ? 'Turn on' : 'Turn off');
+  $('#appname').textContent = off ? 'Tap to turn it on' : connected ? (state.browser ? (state.title || 'Browser') : (state.app || 'TV')) : 'TV Remote';
   $('#offline').hidden = connected || tries < 2;
   const h = connected && HELPER_TEXT[state.helper];
   $('#helper').hidden = !h;
@@ -384,6 +394,8 @@ document.addEventListener('click', e => {
   if (b.dataset.launch) send({t: 'launch', pkg: b.dataset.launch});
   if (b.dataset.nav) send({t: 'nav', a: b.dataset.nav});
 });
+
+$('#power').addEventListener('click', () => { buzz(); send(state.on === false ? {t: 'wake'} : {t: 'key', code: 26, a: 'press'}); });
 
 // Hold-to-repeat buttons: the TV repeats the key until it's let go, like a real remote.
 const holding = new Map(); // pointerId -> {code, el}
