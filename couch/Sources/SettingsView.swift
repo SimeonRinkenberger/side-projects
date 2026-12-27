@@ -18,7 +18,7 @@ struct SettingsView: View {
                         SwiftUI.Button("Remove key", role: .destructive) { Settings.claudeKey = nil; hasKey = false }
                     } else {
                         SecureField("Paste your key", text: $key).accessibilityLabel("Claude key").textInputAutocapitalization(.never).autocorrectionDisabled()
-                        Link("Get a key from the Claude Console", destination: URL(string: "https://platform.claude.com/settings/keys")!)
+                        Link("Get a key from the Claude Console", destination: URL(string: "https://platform.claude.com/keys/api-keys")!)
                     }
                 } header: { Text("Claude") } footer: {
                     Text("Stays in this phone's Keychain. Pause, volume, Home and Back work without it.")

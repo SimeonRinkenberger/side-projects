@@ -16,6 +16,26 @@ final class CouchTests: XCTestCase {
         }
     }
 
+    func testAnyTypedAddressOpens() {
+        for (said, link) in ["cinema.example": "cinema.example", "go to foo.com/a?b=c&d=[1]": "foo.com/a?b=c&d=[1]", "HTTPS://x9-7q.some_site.xyz/embed/%7B1%7D/~z;p=1": "HTTPS://x9-7q.some_site.xyz/embed/%7B1%7D/~z;p=1",
+                             "192.168.1.9:3000/tv": "192.168.1.9:3000/tv", "open müller.de": "müller.de", "http://nas/films": "http://nas/films"] {
+            XCTAssertEqual(Links.typed(said), link)
+        }
+        for claude in ["Se7en", "play foo", "2.0", "open YouTube", "what is node.js", "Arrival", "wait..."] { XCTAssertNil(Links.typed(claude), claude) }
+        XCTAssertTrue(Links.named("https://www.foo.com/films/9", in: "find Arrival on Foo.com"))
+        XCTAssertFalse(Links.named("https://bar.com/films/9", in: "find Arrival on foo.com"))
+        XCTAssertFalse(Links.named("https://foo.com.evil.example/x", in: "find Arrival on foo.com"))
+    }
+
+    func testTitles() {
+        XCTAssertEqual(Quick.title(in: "Play Arrival."), "Arrival")
+        XCTAssertEqual(Quick.title(in: "search for Tom & Jerry"), "Tom & Jerry")
+        XCTAssertNil(Quick.title(in: "play"))
+        XCTAssertEqual(PlayRequests.clean("Interstellar with Couch"), "Interstellar")
+        XCTAssertEqual(PlayRequests.clean("Arrival on the couch app"), "Arrival")
+        XCTAssertEqual(PlayRequests.clean("Couch Potato"), "Couch Potato")
+    }
+
     func testLinksMustComeFromSearchResults() {
         let messages: [[String: Any]] = [["role": "assistant", "content": [
             ["type": "web_search_tool_result", "tool_use_id": "x", "content": [["type": "web_search_result", "url": "https://www.netflix.com/title/123/", "title": "A"]]],

@@ -94,19 +94,23 @@ which is already on). The helper only listens inside the TV. It restarts by itse
 
 Limits: anyone on your Wi-Fi can open the remote page, like most TV remote apps.
 
-## Version 5 (added Dec 27, 2026): tested in an emulator, not yet on the TV
+## Version 5 (added Dec 27, 2026)
 
 Made for the [Couch](../couch/) voice app; the phone page gets the new parts too.
 
 - **Turn on from the phone.** Until now the TV dropped off Wi-Fi in standby, so nothing could reach it. The app now keeps the
   processor and Wi-Fi awake with the screen off, which uses some standby power. The page's power button turns green
-  when the TV is off. Whether this TV's own standby allows it can only be checked on the TV. If it doesn't, look for
-  "Wi-Fi wake" or "WoWLAN" under Settings > Network, or use an infrared blaster.
+  when the TV is off. Tested on the TV: it came back on after 8 minutes in standby. A whole night is still to be tried.
 - **Sleep timer**, up to 12 hours, with a warning a minute before. Turning the TV off and on cancels it.
 - **Search inside an app:** YouTube, Netflix and Prime Video open at the results. Others get Android's standard search, or just open.
 - **Play, pause and skip work on web video**, from the phone, the TV's own remote and by voice. Players inside another site's frame
   get the usual shortcuts (space and arrows), so the odd one may ignore them.
+- **Any address opens.** The address boxes take whatever you type: no "https://", odd symbols, stray spaces, a typo in the "https",
+  a computer on your own network. If https doesn't work it tries http, and if there's no such site it searches instead.
 - The phone page fits shorter screens.
+
+Tested on the TV: turning off and on, the sleep timer (set and cancelled), search on YouTube, play, pause and skip.
+The address handling is tested in an emulator.
 
 ## Files
 

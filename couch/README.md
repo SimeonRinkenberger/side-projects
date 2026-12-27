@@ -1,6 +1,6 @@
 # Couch
 
-An iPhone app that runs the [TV](../tv-home/) by voice. Say what you want, Claude Haiku works out what you mean,
+An iPhone app that runs the [TV](../tv-home/) by voice. Say what you want, Claude Sonnet works out what you mean,
 finds the real page if it needs one, and the TV opens it.
 
 It needs the TV's Home app, version 5 or later, and a phone on the same Wi-Fi with iOS 26 or later.
@@ -14,36 +14,52 @@ It needs the TV's Home app, version 5 or later, and a phone on the same Wi-Fi wi
 | Follow up | "The second one", "something shorter" |
 | Several things at once | "Open YouTube and search for lo-fi, and turn off in 45 minutes" |
 | Type on the TV | "Type my search: best pizza near me" |
+| Any web address | "cinema.example/watch?v=9", typed exactly as it is |
 | Plain remote | "Pause", "louder", "go home", "turn on", "turn off" |
 
-**With Siri:** "Hey Siri, ask Couch", then say anything. Or in one go: "Hey Siri, play Arrival on Couch",
-"Hey Siri, pause on Couch", "Hey Siri, ask Couch to turn on the TV".
+**With Siri:** say "Hey Siri, ask Couch", wait for "What should the TV do?", then say anything.
+
+Siri lets an app take only set phrases in one go, so these are the ones that work without the wait:
+
+- "Turn on Couch", "turn off Couch", "ask Couch to turn on the TV"
+- "Turn off Couch in 45 minutes" (15, 30, 45, 60, 90 or 120)
+- "Pause on Couch", also resume, mute, volume up, volume down, go home, go back
+- "Open YouTube on Couch", or any app on the TV, once Couch has been opened and seen the TV
+- "Ask Couch to play Arrival", if Couch was installed with Xcode signed in (step 2). Siri may ask which app the first times:
+  pick Couch. "Play Arrival on Couch" is less reliable, as Siri can take Couch for a speaker.
+
+The first time, Siri asks whether to turn on Couch shortcuts. Say yes.
 
 **In the app:** hold the orange button and talk, or tap it once and stop talking when you're done. It shows what it heard;
 tap that to fix it. The rest of the screen is the TV's own remote.
 
-Plain remote commands never go to Claude, so they're quick and work without a key.
+Plain remote commands and web addresses never go to Claude, so they're quick and work without a key. So does "play" with a title,
+if you've set a site to watch on: it opens that site's search.
 
 ## Set it up
 
 1. Copy `Local.example.xcconfig` to `Local.xcconfig` and fill in your Apple developer team, the TV's address and,
    if you like, the search page of the site you watch on. That file stays out of git.
-2. Plug in the iPhone, unlock it, tap **Trust**, and double-click **Install Couch.command** (it needs Xcode and
+2. Sign in at Xcode > Settings > Apple Accounts. Adding a new phone needs it, and so does "ask Couch to play…"; without it
+   the installer leaves that phrase out. Then plug in the iPhone, unlock it, tap **Trust**, and double-click **Install Couch.command** (it needs Xcode and
    `brew install xcodegen`). A new phone also needs Settings > Privacy & Security > **Developer Mode** turned on.
-3. Open Couch, paste a key from the [Claude Console](https://platform.claude.com/settings/keys), and tap **Check the TV and key**.
+3. Open Couch, paste a key from the [Claude Console](https://platform.claude.com/keys/api-keys), and tap **Check the TV and key**.
 4. Allow the local network, microphone and speech recognition when it asks. Do this before trying Siri.
 
 **A second phone** is the same from step 2. Give each phone its own key, so you can turn one off without the other.
 Both can be connected at once. The app stops opening when the developer profile runs out (a year at most); install it again.
 
-Set a monthly spend limit in the Console. A request costs a fraction of a cent, plus one cent for each web search.
+By estimate a request costs under a cent, plus one cent for each web search. Set a monthly spend limit in the Console if you
+pay for usage. To spend less, change the model in `Sources/Settings.swift`.
 
 ## How it works
 
-- `Brain` sends the words, what's on the TV and its list of apps to `claude-haiku-5-5`, with a few tools: open a link,
+- `Brain` sends the words, what's on the TV and its list of apps to `claude-sonnet-5-6`, with a few tools: open a link,
   open or search an app, press a button, type, set the sleep timer. The conversation carries on for follow-ups.
-- **Links have to be real.** Haiku searches the web, and Couch refuses any address that wasn't in the results.
-- With a site set, a title opens that site's search results and you pick. Without one, Haiku finds a page.
+- **Links have to be real.** Claude searches the web, and Couch refuses any address that wasn't in the results, unless it's
+  on a site you named.
+- If a safety filter wrongly declines a request, Anthropic's API tries another model.
+- With a site set, a title opens that site's search results and you pick. Without one, Claude finds a page.
 - The key stays in the phone's Keychain. It never goes to the TV, where anyone on the Wi-Fi could use it.
 - Text from web pages on the TV is passed to Claude as information, never as instructions.
 

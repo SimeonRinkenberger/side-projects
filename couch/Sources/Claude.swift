@@ -48,6 +48,7 @@ struct Claude {
         var r = URLRequest(url: base.appending(path: path))
         r.setValue(key, forHTTPHeaderField: "x-api-key")
         r.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+        r.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
         r.setValue("application/json", forHTTPHeaderField: "content-type")
         return r
     }

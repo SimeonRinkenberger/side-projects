@@ -81,14 +81,24 @@ final class Voice: ObservableObject {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 // Make room for the remote again, once there's been time to read it or tap to fix it.
                 guard !reply.wantsAnswer, reply.sources.isEmpty else { return }
-                try await Task.sleep(for: .seconds(9))
-                if phase == .done(reply) { phase = .idle }
+                Task {
+                    try? await Task.sleep(for: .seconds(9))
+                    if phase == .done(reply) { phase = .idle }
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 phase = .failed(error.localizedDescription)
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             }
         }
+    }
+
+    /// Whether it worked. For a request that came in while the app is in the background.
+    func askAndWait(_ words: String) async -> Bool {
+        ask(words)
+        await run?.value
+        if case .failed = phase { return false }
+        return true
     }
 
     func dismiss() {

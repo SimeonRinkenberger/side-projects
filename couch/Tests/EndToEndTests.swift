@@ -41,6 +41,23 @@ final class EndToEndTests: XCTestCase {
         XCTAssertEqual(s.url, "https://example.com/search?q=Arrival")
     }
 
+    func testWithoutClaude() async throws {
+        Settings.claudeKey = nil
+        let site = try await brain.handle("Play Arrival")
+        XCTAssertEqual(site.text, "Looking for Arrival.")
+        let found = try await tv { $0.url.contains("Arrival") }
+        XCTAssertEqual(found.url, "https://example.com/search?q=Arrival")
+        _ = try await brain.handle("example.org/some page's (odd)/~x;y=1?z=[a|b]".replacingOccurrences(of: " ", with: "%20"))
+        let odd = try await tv { $0.url.contains("example.org") }
+        XCTAssertTrue(odd.url.hasPrefix("https://example.org/some%20page"), odd.url)
+        let timer = try await brain.sleep(in: 30)
+        XCTAssertEqual(timer.text, "The TV will turn off in 30 minutes.")
+        let set = try await tv { $0.sleepMinutes == 30 }
+        XCTAssertEqual(set.sleepMinutes, 30)
+        _ = try await brain.sleep(in: 0)
+        do { _ = try await brain.handle("something with rockets"); XCTFail() } catch ClaudeError.noKey {} catch { XCTFail("\(error)") }
+    }
+
     func testDescribedFilmGoesThroughAPausedSearchToARealLink() async throws {
         let r = try await brain.handle("The one where he's stranded on Mars")
         XCTAssertEqual(r.sources.first?.url.absoluteString, "https://example.org/the-martian")

@@ -1,3 +1,4 @@
+import Intents
 import SwiftUI
 import WebKit
 
@@ -14,7 +15,21 @@ struct MainView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { VoiceBar(showSettings: $showSettings) }
             .background(Color.night.ignoresSafeArea())
             .sheet(isPresented: $showSettings) { SettingsView() }
-            .onChange(of: scene) { _, now in if now == .active { reload += 1 } }
+            .onChange(of: scene) { _, now in if now == .active { reload += 1; getSiriReady() } }
+            .onChange(of: showSettings) { getSiriReady() }
+    }
+
+    /// "Play … on Couch" needs a yes to Siri, and "open … on Couch" needs the names of the TV's apps.
+    private func getSiriReady() {
+        guard !showSettings else { return }
+        // Asking without the entitlement crashes, and the installer may have built without it.
+        let canPlay = !(Bundle.main.object(forInfoDictionaryKey: "SiriEntitlements") as? String ?? "").isEmpty
+        if canPlay, INPreferences.siriAuthorizationStatus() == .notDetermined { INPreferences.requestSiriAuthorization { _ in } }
+        Task {
+            guard let tv = try? await TV.connect() else { return }
+            Settings.tvApps = await tv.apps()
+            await tv.close()
+        }
     }
 }
 

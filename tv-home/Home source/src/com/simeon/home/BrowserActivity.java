@@ -37,6 +37,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -315,6 +316,12 @@ public class BrowserActivity extends Activity {
                 }
                 return null;
             }
+
+            @Override public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError e) {
+                if (req.isForMainFrame()) tryAnother(e.getErrorCode());
+            }
+
+            @Override public void onPageCommitVisible(WebView v, String url) { guess = null; }
 
             @Override public void onPageStarted(WebView v, String url, Bitmap favicon) {
                 blockedCount.set(0);
@@ -876,11 +883,29 @@ public class BrowserActivity extends Activity {
 
     private void go(String text) {
         String t = text.trim();
+        guess = null;
         if (t.isEmpty()) showStart();
-        else if (t.matches("(?i)^[a-z][a-z0-9+.-]*://.*")) web.loadUrl(t);
-        else if (!t.contains(" ") && (t.contains(".") || t.startsWith("localhost"))) web.loadUrl("https://" + t);
-        else web.loadUrl(SEARCH + Uri.encode(t));
+        else {
+            String url = WebAddress.from(t);
+            if (url != null && !t.contains("://")) { guess = url; typed = t; }
+            web.loadUrl(url != null ? url : SEARCH + Uri.encode(t));
+        }
         leaveAddress();
+    }
+
+    // An address typed without "https://" is partly a guess, so when it doesn't open there's something else to try.
+    private String guess, typed;
+
+    /** The site may not do https, or there may be no such site and it was meant as a search. */
+    private void tryAnother(int error) {
+        final String next;
+        if (guess == null) return;
+        if (error == WebViewClient.ERROR_HOST_LOOKUP) { next = SEARCH + Uri.encode(typed); guess = null; }
+        else if (guess.startsWith("https://")) next = guess = "http://" + guess.substring(8);
+        else return;
+        handler.post(new Runnable() {
+            @Override public void run() { web.loadUrl(next); }
+        });
     }
 
     // ---- Start page ----

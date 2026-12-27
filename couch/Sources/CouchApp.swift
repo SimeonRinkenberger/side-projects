@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct CouchApp: App {
+    @UIApplicationDelegateAdaptor private var playRequests: PlayRequests
     init() { CouchShortcuts.updateAppShortcutParameters() }
     var body: some Scene { WindowGroup { MainView().preferredColorScheme(.dark) } }
 }

@@ -7,18 +7,23 @@ const think = () => ({ type: 'thinking', thinking: '', signature: id('sig') });
 const text = t => ({ type: 'text', text: t });
 const use = (name, input) => ({ type: 'tool_use', id: id('toolu'), name, input });
 const sent = new Set(); // every assistant turn, exactly as sent
+const minted = new Map(); // thinking signature -> everything that came before it, which has to stay the same
+const before = (b, i) => JSON.stringify(sort([b.system, [...b.tools].sort((x, y) => x.name < y.name ? -1 : 1), b.messages.slice(0, i)]));
 
 const fail = m => { throw Object.assign(new Error(m), { status: 400 }); };
 function check(h, b) {
   if (h['x-api-key'] !== 'test-key') throw Object.assign(new Error('invalid x-api-key'), { status: 401 });
   if (h['anthropic-version'] !== '2026-10-21') fail('anthropic-version');
-  if (b.model !== 'claude-haiku-5-5') fail('model');
+  if (b.model !== 'claude-sonnet-5-6') fail('model');
+  if (b.fallbacks !== undefined && h['anthropic-beta'] !== 'server-side-fallback-2026-07-01') fail('fallbacks needs its beta header');
+  if (b.thinking || b.tool_choice) fail('thinking and tool_choice stay at their defaults');
   for (const k of ['temperature', 'top_p', 'top_k']) if (k in b) fail(`${k} is not supported`);
   if (b.messages[0].role !== 'user') fail('first message must be user');
   let open = [];
   b.messages.forEach((m, i) => {
     if (m.role === 'assistant') {
       if (!sent.has(JSON.stringify(sort(m.content)))) fail(`messages.${i}: assistant turn was changed`);
+      for (const t of m.content.filter(c => c.type === 'thinking')) if (minted.get(t.signature) !== before(b, i)) fail(`messages.${i}: Invalid signature in thinking block. The block is bound to a different conversation.`);
       open = m.content.filter(c => c.type === 'tool_use').map(c => c.id);
     } else {
       const got = m.content.filter(c => c.type === 'tool_result').map(c => c.tool_use_id);
@@ -63,11 +68,12 @@ http.createServer((q, r) => {
   q.on('data', d => body += d).on('end', () => {
     const reply = (status, j) => { r.writeHead(status, { 'content-type': 'application/json' }); r.end(JSON.stringify(j)); };
     try {
-      if (q.url.startsWith('/v1/models/')) return q.headers['x-api-key'] === 'test-key' ? reply(200, { id: 'claude-haiku-5-5' }) : reply(401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } });
+      if (q.url.startsWith('/v1/models/')) return q.headers['x-api-key'] === 'test-key' ? reply(200, { id: 'claude-sonnet-5-6' }) : reply(401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } });
       const b = JSON.parse(body);
       check(q.headers, b);
       const [stop_reason, content] = answer(b);
       sent.add(JSON.stringify(sort(content)));
+      for (const t of content.filter(c => c.type === 'thinking')) minted.set(t.signature, before(b, b.messages.length));
       console.log(stop_reason, JSON.stringify(content.map(c => c.name ?? c.text ?? c.type)));
       reply(200, { id: id('msg'), type: 'message', role: 'assistant', model: b.model, content, stop_reason, usage: { input_tokens: 1, output_tokens: 1 } });
     } catch (e) {

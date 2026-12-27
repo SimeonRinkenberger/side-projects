@@ -40,13 +40,20 @@ final class Brain {
             return Reply(text: quick.done)
         }
 
-        guard let key = Settings.claudeKey else { throw ClaudeError.noKey }
+        if let link = Links.typed(said) { return try await run(["t": "open", "q": link], says: "Opening \(link).") }
+
+        guard let key = Settings.claudeKey else {
+            // Without Claude, a title can still go to their site's own search.
+            guard let title = Quick.title(in: said), let u = Settings.siteURL(for: title) else { throw ClaudeError.noKey }
+            return try await run(["t": "open", "q": u.absoluteString], says: "Looking for \(title).")
+        }
         let deadline = Date().addingTimeInterval(seconds)
         let tv = try await TV.connect()
         defer { Task { await tv.close() } }
         // Asking for something is reason enough to turn it on.
         try await tv.wake()
         let apps = await tv.apps()
+        Settings.tvApps = apps
         let state = await tv.state
 
         if Date().timeIntervalSince(lastUsed) > Self.memory || messages.count > Self.maxMessages || system.isEmpty { startOver() }
@@ -65,6 +72,21 @@ final class Brain {
         }
     }
 
+    func open(_ app: TVApp) async throws -> Reply { try await run(["t": "launch", "pkg": app.pkg], says: "Opening \(app.label).", orElse: "\(app.label) didn't open.") }
+
+    func sleep(in minutes: Int) async throws -> Reply {
+        try await run(["t": "sleep", "min": minutes], says: minutes == 0 ? "The timer is off." : "The TV will turn off in \(minutes) minutes.", wake: minutes > 0)
+    }
+
+    /// One thing the TV does without Claude.
+    private func run(_ command: [String: Any], says done: String, orElse failed: String = "The TV didn't take that. Its Home app may need an update.", wake: Bool = true) async throws -> Reply {
+        let tv = try await TV.connect()
+        defer { Task { await tv.close() } }
+        if wake { try await tv.wake() }
+        let answer = try await tv.send(command)
+        return Reply(text: answer == "ok" ? done : failed)
+    }
+
     /// Settings changed, or it's been a while: the next request starts a fresh conversation.
     func startOver() {
         messages = []
@@ -79,6 +101,7 @@ final class Brain {
                 "model": Settings.model,
                 "max_tokens": 4000,
                 "output_config": ["effort": "low"],
+                "fallbacks": "default", // if a safety filter declines by mistake, another model gets a try
                 "system": system,
                 "tools": tools,
                 "messages": messages,
@@ -128,6 +151,12 @@ final class Brain {
 
 /// The few commands that shouldn't wait for the internet. Everything else goes to Claude.
 enum Quick {
+    /// "Play Arrival" → "Arrival".
+    static func title(in said: String) -> String? {
+        guard let m = said.wholeMatch(of: /(?i)(?:play|find|watch|put on|search for|look for)\s+(.+?)[.!?]?/) else { return nil }
+        return String(m.1)
+    }
+
     struct Match: Equatable { let button: Button?; var times = 1; let done: String }
 
     static func match(_ said: String) -> Match? {
@@ -152,7 +181,24 @@ enum Quick {
 }
 
 /// Keeps made-up web addresses off the TV: a page has to come from Claude's search results, a site's front page is fine.
+/// An address the person gives is always fine.
 enum Links {
+    /// An address on its own, or after "go to". It opens as typed, however odd it looks; the TV sorts out the rest.
+    static func typed(_ said: String) -> String? {
+        guard let m = said.wholeMatch(of: /(?i)(?:(?:go|navigate) to |open |visit |pull up )?(\S+)/) else { return nil }
+        let s = String(m.1)
+        if s.contains("://") { return s }
+        let host = s.prefix { !"/?#".contains($0) }.split(separator: ":").first ?? ""
+        return host.contains(/.\.\p{L}[\p{L}\d-]+$/) || host.contains(/^\d{1,3}(\.\d{1,3}){3}$/) ? s : nil
+    }
+
+    /// Whether the address is on a site the person named.
+    static func named(_ url: String, in said: String) -> Bool {
+        guard let c = URLComponents(string: url), ["http", "https"].contains(c.scheme?.lowercased()), let h = normal("https://\(c.host ?? "")") else { return false }
+        let host = h.dropFirst("https://".count)
+        return host.contains(".") && said.lowercased().contains(host)
+    }
+
     static func found(in messages: [[String: Any]]) -> Set<String> {
         var out: Set<String> = []
         for m in messages {

@@ -11,7 +11,7 @@ enum Tools {
                           ["title": str("The film or show's exact title, with no year or extra words")], required: ["title"]))
         }
         t += [
-            tool("open_link", "Opens a web page in the TV's browser. Use an address from your web search results, or a site's front page. Any other address is refused, because it may not exist.",
+            tool("open_link", "Opens a web page in the TV's browser. Use an address from your web search results, one on a site they named themselves, or a site's front page. Any other address is refused, because it may not exist.",
                  ["url": str("Full address, starting with https://")], required: ["url"]),
             tool("open_app", "Opens an app that's on the TV.", ["package": str("The app's package, from the TV's app list")], required: ["package"]),
             tool("search_in_app", "Opens an app on the TV with a search already typed in, such as YouTube or Netflix. Some apps can't take a search; then it only opens, and the result says so.",
@@ -53,7 +53,7 @@ enum Tools {
                 return "The TV is opening their site's search results. They'll pick from there."
             case "open_link":
                 let u = try text("url")
-                guard Links.allowed(u, known: known) else { throw ToolError(message: "That address isn't in your web search results, so it may not exist. Search for the page, then use an address from the results.") }
+                guard Links.allowed(u, known: known) || Links.named(u, in: said) else { throw ToolError(message: "That address isn't in your web search results, so it may not exist. Search for the page, then use an address from the results.") }
                 try await tv.send(["t": "open", "q": u])
                 return "The TV is opening the page."
             case "open_app":

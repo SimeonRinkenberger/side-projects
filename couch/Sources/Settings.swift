@@ -3,7 +3,7 @@ import Security
 
 /// What the person sets up once. The Claude key lives in the Keychain; the rest in UserDefaults.
 enum Settings {
-    static let model = "claude-haiku-5-5"
+    static let model = "claude-sonnet-5-6"
 
     /// host:port of the TV's remote.
     static var tvAddress: String {
@@ -15,6 +15,16 @@ enum Settings {
     static var siteSearch: String {
         get { stored("siteSearch") ?? bundled("DefaultSiteSearch") }
         set { store("siteSearch", newValue.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
+
+    /// The apps the TV listed last time, so Siri knows their names.
+    static var tvApps: [TVApp] {
+        get { UserDefaults.standard.data(forKey: "tvApps").flatMap { try? JSONDecoder().decode([TVApp].self, from: $0) } ?? [] }
+        set {
+            guard !newValue.isEmpty, newValue != tvApps else { return }
+            UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "tvApps")
+            CouchShortcuts.updateAppShortcutParameters()
+        }
     }
 
     static func cleanAddress(_ s: String) -> String {
