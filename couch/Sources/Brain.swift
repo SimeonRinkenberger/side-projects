@@ -19,16 +19,18 @@ final class Brain {
     private var messages: [[String: Any]] = []
     private var system = ""
     private var tools: [[String: Any]] = []
+    /// Pages from the TV's own memory that Claude has been told about, so it may open them.
+    private var seen: Set<String> = []
     private var lastUsed = Date.distantPast
     private var claudeBase = Claude.defaultBase
 
     static let memory: TimeInterval = 10 * 60
-    private static let maxTurns = 12, maxMessages = 60
+    private static let maxTurns = 25, maxMessages = 60
 
     init() {}
     init(claudeBase: URL) { self.claudeBase = claudeBase }
 
-    func handle(_ request: String, within seconds: TimeInterval = 45) async throws -> Reply {
+    func handle(_ request: String, within seconds: TimeInterval = 90) async throws -> Reply {
         let said = request.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !said.isEmpty else { return Reply(text: "I didn't catch that.") }
 
@@ -58,9 +60,11 @@ final class Brain {
 
         if Date().timeIntervalSince(lastUsed) > Self.memory || messages.count > Self.maxMessages || system.isEmpty { startOver() }
         let before = messages
+        let pages = await tv.visited(said)
+        seen.formUnion(pages.compactMap { Links.normal($0.url) })
         do {
             messages.append(["role": "user", "content": [
-                ["type": "text", "text": Prompt.tvNow(state, apps: apps)],
+                ["type": "text", "text": Prompt.tvNow(state, apps: apps, seen: pages)],
                 ["type": "text", "text": said],
             ]])
             let reply = try await converse(Claude(key: key, base: claudeBase), tv: tv, apps: apps, said: said, deadline: deadline)
@@ -90,6 +94,7 @@ final class Brain {
     /// Settings changed, or it's been a while: the next request starts a fresh conversation.
     func startOver() {
         messages = []
+        seen = []
         let site = !Settings.siteSearch.isEmpty
         system = Prompt.system(hasSite: site)
         tools = Tools.all(hasSite: site)
@@ -101,6 +106,7 @@ final class Brain {
                 "model": Settings.model,
                 "max_tokens": 4000,
                 "output_config": ["effort": "low"],
+                "cache_control": ["type": "ephemeral"], // pages read earlier in the job cost a twentieth to send again
                 "fallbacks": "default", // if a safety filter declines by mistake, another model gets a try
                 "system": system,
                 "tools": tools,
@@ -121,7 +127,7 @@ final class Brain {
                     let name = block["name"] as? String ?? "", input = block["input"] as? [String: Any] ?? [:]
                     var result: [String: Any] = ["type": "tool_result", "tool_use_id": block["id"] ?? ""]
                     do {
-                        result["content"] = try await Tools.run(name, input, on: tv, apps: apps, known: Links.found(in: messages), said: said)
+                        result["content"] = try await Tools.run(name, input, on: tv, apps: apps, known: Links.found(in: messages).union(seen), said: said)
                     } catch let e as ToolError {
                         result["content"] = e.message
                         result["is_error"] = true

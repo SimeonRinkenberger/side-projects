@@ -5,11 +5,13 @@ import XCTest
 @MainActor
 final class EndToEndTests: XCTestCase {
     private var brain: Brain!
-    private var saved: (key: String?, address: String, site: String)!
+    private var key: String?
+    private var stored: [String: String?] = [:]
 
     override func setUp() async throws {
         guard let tv = ProcessInfo.processInfo.environment["COUCH_TV"] else { throw XCTSkip("no TV") }
-        saved = (Settings.claudeKey, Settings.tvAddress, Settings.siteSearch)
+        key = Settings.claudeKey
+        for k in ["tvAddress", "siteSearch"] { stored[k] = UserDefaults.standard.string(forKey: k) }
         Settings.claudeKey = "test-key"
         Settings.tvAddress = tv
         Settings.siteSearch = "https://example.com/search?q={title}"
@@ -17,8 +19,10 @@ final class EndToEndTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        guard let saved else { return }
-        Settings.claudeKey = saved.key; Settings.tvAddress = saved.address; Settings.siteSearch = saved.site
+        guard !stored.isEmpty else { return }
+        Settings.claudeKey = key
+        // Put back exactly what was stored. Saving the built-in address here would point later test builds at the real TV.
+        for (k, v) in stored { UserDefaults.standard.set(v, forKey: k) }
     }
 
     /// The TV's state once it matches, or as it is after a few seconds.
@@ -72,6 +76,41 @@ final class EndToEndTests: XCTestCase {
         XCTAssertEqual(r.text, "Interstellar is up.")
         let s = try await tv { $0.url.contains("Interstellar") }
         XCTAssertEqual(s.url, "https://example.com/search?q=Interstellar")
+    }
+
+    /// From a title to a playing episode, through a privacy notice, search results and a list of episodes. Then again, from the TV's memory.
+    func testPlaysAnEpisodeAndCarriesOnFromItLater() async throws {
+        Settings.siteSearch = "http://127.0.0.1:18091/search?q={title}"
+        let r = try await brain.handle("Play Paradise and start over")
+        XCTAssertEqual(r.text, "Paradise episode 2 is playing.")
+        let s = try await tv { $0.url.contains("/watch/") }
+        XCTAssertEqual(s.url, "http://127.0.0.1:18091/watch/tv/7/1/2")
+        try await Task.sleep(for: .seconds(5)) // it only counts as watched after a few seconds
+        _ = try await brain.handle("example.com")
+        _ = try await tv { $0.url.contains("example.com") }
+        let again = try await brain.handle("Play Paradise")
+        XCTAssertEqual(again.text, "Paradise episode 2 is playing.")
+    }
+
+    func testFillsInAPageButLeavesBuyingToThem() async throws {
+        Settings.siteSearch = "http://127.0.0.1:18091/search?q={title}"
+        let r = try await brain.handle("Open the shop at 127.0.0.1 and buy me a large one")
+        XCTAssertEqual(r.text, "It’s ready. Press Buy now with the remote.")
+        let c = try await TV.connect()
+        let page = try await c.send(["t": "page", "a": "look"], within: 30)
+        await c.close()
+        XCTAssertTrue(page.contains("typed Ann, chose Large"), page)
+        XCTAssertFalse(page.contains("BOUGHT"))
+        XCTAssertFalse(page.contains("secret-word"))
+    }
+
+    /// Siri stops waiting after 30 seconds; the job must not stop with it.
+    func testSiriGetsAnAnswerInTimeAndTheJobCarriesOn() async throws {
+        Settings.siteSearch = "http://127.0.0.1:18091/search?q={title}"
+        let r = await AskCouch.answer("Slowly start over", waiting: 1, brain: brain)
+        XCTAssertEqual(r.text, "Still working on it. Watch the TV.")
+        let s = try await tv { $0.url.contains("/watch/") }
+        XCTAssertTrue(s.url.contains("/watch/"), s.url)
     }
 
     func testTurnsTheTVOnFirst() async throws {

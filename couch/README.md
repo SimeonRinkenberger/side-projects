@@ -1,15 +1,17 @@
 # Couch
 
 An iPhone app that runs the [TV](../tv-home/) by voice. Say what you want, Claude Sonnet works out what you mean,
-finds the real page if it needs one, and the TV opens it.
+finds the real page if it needs one, and the TV opens it. It can read, click and type on that page too, up to pressing play.
 
-It needs the TV's Home app, version 5 or later, and a phone on the same Wi-Fi with iOS 26 or later.
+It needs the TV's Home app, version 6 or later (5 does everything except web pages), and a phone on the same Wi-Fi with iOS 26 or later.
 
 ## What to say
 
 | | |
 |---|---|
-| Find something | "Play Arrival" |
+| Play something | "Turn on and play Arrival", "Play the next episode" |
+| Use the page on the TV | "Click the second result", "Go to season 2", "Search this site for Contact" |
+| Find something | "Find Arrival" stops at the search results |
 | Describe it | "The one where Matt Damon grows potatoes on Mars" |
 | Follow up | "The second one", "something shorter" |
 | Several things at once | "Open YouTube and search for lo-fi, and turn off in 45 minutes" |
@@ -17,7 +19,8 @@ It needs the TV's Home app, version 5 or later, and a phone on the same Wi-Fi wi
 | Any web address | "cinema.example/watch?v=9", typed exactly as it is |
 | Plain remote | "Pause", "louder", "go home", "turn on", "turn off" |
 
-**With Siri:** say "Hey Siri, ask Couch", wait for "What should the TV do?", then say anything.
+**With Siri:** say "Hey Siri, ask Couch", wait for "What should the TV do?", then say anything. Siri only waits about 30 seconds.
+If a job takes longer, it says "Still working on it" and Couch carries on for up to about 25 seconds more.
 
 Siri lets an app take only set phrases in one go, so these are the ones that work without the wait:
 
@@ -49,7 +52,7 @@ if you've set a site to watch on: it opens that site's search.
 **A second phone** is the same from step 2. Give each phone its own key, so you can turn one off without the other.
 Both can be connected at once. The app stops opening when the developer profile runs out (a year at most); install it again.
 
-By estimate a request costs under a cent, plus one cent for each web search. Set a monthly spend limit in the Console if you
+By estimate a request costs under a cent, a job on a web page one or two, plus one cent for each web search. Set a monthly spend limit in the Console if you
 pay for usage. To spend less, change the model in `Sources/Settings.swift`.
 
 ## How it works
@@ -59,7 +62,13 @@ pay for usage. To spend less, change the model in `Sources/Settings.swift`.
 - **Links have to be real.** Claude searches the web, and Couch refuses any address that wasn't in the results, unless it's
   on a site you named.
 - If a safety filter wrongly declines a request, Anthropic's API tries another model.
-- With a site set, a title opens that site's search results and you pick. Without one, Claude finds a page.
+- With a site set, a title opens that site's search results, and Claude picks the match and plays it. Without one, it finds a page.
+- **On a web page**, the TV sends Claude the page's text with everything clickable numbered, and Claude answers with a number.
+  It can't see pictures, or read a player inside another site's frame.
+- **Buying, signing in, sending and posting are yours to press.** The TV refuses those buttons when it recognizes them by their wording,
+  and never reads or fills password and card boxes. A button with unusual wording could get past that, so watch the screen.
+- The TV remembers the last 150 pages it stayed on, so a show carries on at the episode you left. Claude is only told about pages
+  whose title matches what you just said.
 - The key stays in the phone's Keychain. It never goes to the TV, where anyone on the Wi-Fi could use it.
 - Text from web pages on the TV is passed to Claude as information, never as instructions.
 

@@ -1,4 +1,5 @@
 import AppIntents
+import UIKit
 
 /// "Hey Siri, ask Couch" → "What should the TV do?" → anything at all. Works from the lock screen, without opening the app.
 struct AskCouch: AppIntent {
@@ -13,16 +14,32 @@ struct AskCouch: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let reply: Reply
-        do {
-            // Siri gives up on an app after about 30 seconds.
-            reply = try await Brain.shared.handle(request, within: 25)
-        } catch {
-            return .result(dialog: "\(error.localizedDescription)")
-        }
+        let reply = await Self.answer(request)
         // Claude asked something back: Siri says it and listens for the answer.
         if reply.wantsAnswer { throw $request.needsValueError("\(reply.text)") }
         return .result(dialog: "\(reply.text)")
+    }
+}
+
+extension AskCouch {
+    /// Siri gives up on an app after about 30 seconds, and a job on a web page can take longer.
+    /// So it gets an answer before that, and the job carries on: iOS gives the app about 30 seconds more.
+    @MainActor
+    static func answer(_ words: String, waiting seconds: TimeInterval = 24, brain: Brain = .shared) async -> Reply {
+        let app = UIApplication.shared, stay = app.beginBackgroundTask()
+        return await withCheckedContinuation { done in
+            var answered = false
+            func answer(_ r: Reply) {
+                guard !answered else { return }
+                answered = true
+                done.resume(returning: r)
+            }
+            Task {
+                defer { app.endBackgroundTask(stay) }
+                do { answer(try await brain.handle(words, within: seconds + 26)) } catch { answer(Reply(text: error.localizedDescription)) }
+            }
+            Task { try? await Task.sleep(for: .seconds(seconds)); answer(Reply(text: "Still working on it. Watch the TV.")) }
+        }
     }
 }
 

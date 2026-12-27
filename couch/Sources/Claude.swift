@@ -56,7 +56,7 @@ struct Claude {
     private func send(_ request: URLRequest, deadline: Date) async throws -> [String: Any] {
         for attempt in 0... {
             var r = request
-            r.timeoutInterval = deadline.timeIntervalSinceNow
+            r.timeoutInterval = min(45, deadline.timeIntervalSinceNow)
             guard r.timeoutInterval > 1 else { throw ClaudeError.slow }
             let data: Data, response: URLResponse
             do { (data, response) = try await session.data(for: r) } catch let e as URLError {

@@ -112,12 +112,23 @@ Made for the [Couch](../couch/) voice app; the phone page gets the new parts too
 Tested on the TV: turning off and on, the sleep timer (set and cancelled), search on YouTube, play, pause and skip.
 The address handling is tested in an emulator.
 
+## Version 6 (added Dec 27, 2026)
+
+- **Voice can use web pages.** For the Couch app, the browser can hand over a page as text with everything clickable numbered,
+  then click, fill in and scroll by number. It refuses buttons that buy, sign in, send or post when their wording says so, and never
+  shares or fills password and card boxes.
+- **It remembers the last 150 pages it stayed on**, so "play Paradise" goes back to the episode you left. That list stays on the TV;
+  Couch can only ask for pages matching a title.
+- **Other websites can't reach the remote.** A web page open on a phone or computer at home can no longer connect to it.
+
+Tested in an emulator, not yet on the TV. Limits: anyone on your Wi-Fi can use the remote, and that now includes reading the page that's open.
+
 ## Files
 
 - `Install Home Screen.command` — install/update the app, turn off the stock launcher, switch on the guard, check it.
 - `Undo Fix TV.command` — put everything back to factory: stock launcher and apps on, guard off, custom app removed, restart.
 - `Diagnose TV.command` — read-only; saves `diag.txt` for Claude to read if something misbehaves.
-- `Home.apk` — the built app (v5.0). `_archive/Home v3.apk` is the version before the phone remote.
+- `Home.apk` — the built app (v6.0). `_archive/Home v3.apk` is the version before the phone remote.
 - `Home source/` — the app's source code. Rebuild with `Home source/build.sh`.
   **Keep `home.keystore`**: the TV only accepts updates signed with the same key.
 - `disabled.txt` / `removed.txt` / `packages-before.txt` — what was turned off, for Undo.

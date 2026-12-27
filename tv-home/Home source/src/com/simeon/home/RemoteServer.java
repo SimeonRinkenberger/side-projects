@@ -225,6 +225,13 @@ final class RemoteServer {
             int q = path.indexOf('?');
             if (q >= 0) { query = path.substring(q + 1); path = path.substring(0, q); }
 
+            // Only the remote page itself and apps may connect: not some web page that's open on a phone or computer here.
+            String host = headers.get("host"), origin = headers.get("origin");
+            if (host == null || !host.matches("(?i)(\\d+(\\.\\d+){3}|\\[[0-9a-f:]+\\]|localhost|[^.:]+|.*\\.(local|lan|home))(:\\d+)?")
+                || origin != null && !origin.equalsIgnoreCase("http://" + host)) {
+                out.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes());
+                return;
+            }
             if (path.equals("/ws") && headers.containsKey("sec-websocket-key")) {
                 webSocket(s, in, out, headers.get("sec-websocket-key"));
                 return;
@@ -460,7 +467,7 @@ final class RemoteServer {
             BrowserActivity b = BrowserActivity.live;
             JSONObject o = new JSONObject()
                 .put("t", "state")
-                .put("v", 5) // from 5 on, commands with an id are answered, and "sleep" and "search" exist
+                .put("v", 6) // from 5 on, commands with an id are answered, and "sleep" and "search" exist; from 6 on, "page" and "visited"
                 .put("on", power.isInteractive())
                 .put("app", b != null ? "Browser" : fgLabel)
                 .put("pkg", fgPkg)
@@ -528,6 +535,12 @@ final class RemoteServer {
             case "open":
                 open(j.optString("q"));
                 break;
+            case "visited":
+                result = BrowserActivity.visitedBefore(app, j.optString("q"));
+                break;
+            case "page":
+                usePage(c, j);
+                return;
             case "launch":
                 if (!launch(j.optString("pkg"))) result = "missing";
                 break;
@@ -544,12 +557,36 @@ final class RemoteServer {
             default:
                 result = "unknown";
         }
-        // The voice app numbers its commands so it can say whether they worked; the remote page doesn't.
-        if (j.has("id")) {
-            try {
-                c.sendText(new JSONObject().put("t", "ack").put("id", j.opt("id")).put("result", result).toString());
-            } catch (JSONException ignored) { }
-        }
+        answer(c, j, result);
+    }
+
+    /** The voice app numbers its commands so it can say whether they worked; the remote page doesn't. */
+    private static void answer(Client c, JSONObject command, String result) {
+        if (!command.has("id")) return;
+        try {
+            c.sendText(new JSONObject().put("t", "ack").put("id", command.opt("id")).put("result", result).toString());
+        } catch (JSONException ignored) { }
+    }
+
+    /** Page work waits for pages to load, so it has its own thread and the remote's buttons stay quick. */
+    private final java.util.concurrent.ExecutorService pages = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    private void usePage(final Client c, final JSONObject j) {
+        pages.execute(new Runnable() {
+            @Override public void run() {
+                String result = "nobrowser";
+                try {
+                    // It may be opening right now.
+                    for (int i = 0; i < 10 && BrowserActivity.live == null; i++) Thread.sleep(300);
+                    BrowserActivity b = BrowserActivity.live;
+                    if (b != null) result = b.page(j.optString("a", "look"), j.optInt("n"), j.optString("s"), j.optBoolean("enter"));
+                } catch (Exception e) {
+                    Log.w(TAG, "page: " + e);
+                    result = "failed";
+                }
+                answer(c, j, result);
+            }
+        });
     }
 
     private static String enc(String s) {

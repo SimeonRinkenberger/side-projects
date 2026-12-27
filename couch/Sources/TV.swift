@@ -7,7 +7,7 @@ struct TVState {
     var sleepMinutes: Int?
     /// False when the screen is off but the TV is still listening.
     var on = true
-    /// From version 5 the TV answers commands and knows "sleep" and "search".
+    /// From version 5 the TV answers commands and knows "sleep" and "search"; from 6, it can use web pages and look up pages seen before.
     var version = 0
 
     init() {}
@@ -20,6 +20,8 @@ struct TVState {
         version = j["v"] as? Int ?? 0
     }
 }
+
+struct SeenPage: Equatable { let title: String; let url: String }
 
 enum TVError: LocalizedError {
     case unreachable
@@ -93,7 +95,7 @@ actor TV {
 
     /// Sends a command and returns the TV's answer: "ok", "opened", "missing" or "unknown".
     @discardableResult
-    func send(_ command: [String: Any]) async throws -> String {
+    func send(_ command: [String: Any], within seconds: TimeInterval = 5) async throws -> String {
         guard state.version >= 5 else {
             if ["sleep", "search"].contains(command["t"] as? String) { return "unknown" }
             try await write(command)
@@ -101,12 +103,19 @@ actor TV {
         }
         nextID += 1
         try await write(command.merging(["id": nextID]) { a, _ in a })
-        let end = Date().addingTimeInterval(5)
+        let end = Date().addingTimeInterval(seconds)
         while end > Date(), let m = try await read(within: end.timeIntervalSinceNow) {
             if m["t"] as? String == "state" { state = TVState(m) }
             if m["t"] as? String == "ack", m["id"] as? Int == nextID { return m["result"] as? String ?? "ok" }
         }
         throw TVError.unreachable
+    }
+
+    /// Pages stayed on before whose title has these words, best match first.
+    func visited(_ words: String) async -> [SeenPage] {
+        guard state.version >= 6, let s = try? await send(["t": "visited", "q": words]),
+              let rows = (try? JSONSerialization.jsonObject(with: Data(s.utf8))) as? [[String]] else { return [] }
+        return rows.filter { $0.count == 2 }.map { SeenPage(title: $0[1], url: $0[0]) }
     }
 
     /// Turns the screen on if it's off, and waits until it is.

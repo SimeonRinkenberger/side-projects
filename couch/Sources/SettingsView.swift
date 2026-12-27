@@ -29,7 +29,7 @@ struct SettingsView: View {
                 Section {
                     TextField("https://example.com/search?q={title}", text: $site, axis: .vertical).accessibilityLabel("Where you watch").keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 } header: { Text("Where you watch") } footer: {
-                    Text("Your site's search page, with {title} where the title goes. Couch opens the results and you pick. Leave it empty to have Claude find a page.")
+                    Text("Your site's search page, with {title} where the title goes. Couch picks from the results and plays it. Leave it empty to have Claude find a page.")
                 }
                 Section("Say to Siri") {
                     Text("“Hey Siri, ask Couch”, then anything")
@@ -69,7 +69,7 @@ struct SettingsView: View {
             let tv = try await TV.connect()
             let version = await tv.state.version
             await tv.close()
-            results.append(version >= 5 ? (true, "TV connected") : (false, "TV connected, but its Home app needs updating for the sleep timer and app search"))
+            results.append(version >= 6 ? (true, "TV connected") : (false, "TV connected, but its Home app needs updating before Couch can use web pages"))
         } catch { results.append((false, error.localizedDescription)) }
         do {
             guard let k = Settings.claudeKey else { throw ClaudeError.noKey }
