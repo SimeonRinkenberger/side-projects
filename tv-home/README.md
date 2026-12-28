@@ -121,7 +121,8 @@ The address handling is tested in an emulator.
   knows which one that is. That list stays on the TV; Couch can only ask for pages matching a title, or the last three episodes.
 - **Other websites can't reach the remote.** A web page open on a phone or computer at home can no longer connect to it.
 
-Tested in an emulator, not yet on the TV. Limits: anyone on your Wi-Fi can use the remote, and that now includes reading the page that's open.
+Tested in an emulator. On the TV: opening an episode, waiting 20 seconds for it to load, reading it, and pressing Resume until it played.
+Limits: anyone on your Wi-Fi can use the remote, and that now includes reading the page that's open.
 
 ## Files
 
