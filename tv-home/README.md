@@ -131,7 +131,8 @@ effects" below), so when a video started by itself, or Couch pressed play, the b
 now gives a big video one small made-up mouse move a second after it starts or goes full screen, and the player hides its bar.
 It stays up while paused, and doesn't pop up after a loading hiccup. Videos inside a frame from another site aren't covered.
 
-Tested on the real site in Chrome on a Mac, in and out of full screen, with the same script and the player layout the TV gets. **Not on the TV yet.**
+On the TV since Dec 27, 2026: after Resume on the real site the bar was gone within ten seconds. Full screen was tested on the same site
+in Chrome on a Mac. Known gap: while the bar is hidden, Couch can't list the player's buttons (subtitles, full screen).
 
 ## Files
 
