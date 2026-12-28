@@ -37,8 +37,26 @@
     return (waiting ? 'busy ' : '') + d.readyState + ' ' + d.getElementsByTagName('*').length + ' ' + words.length + ' ' + players.map(function (m) { return m.paused; }) + ' ' + location.href;
   }
 
+  // A player that's running takes its bar off the page. One made-up mouse move brings it back, for the look that follows and,
+  // so a menu opened from it doesn't shut in between, for the next step too.
+  function wake() {
+    var m = [].filter.call(d.querySelectorAll('video'), function (m) { return !m.paused && m.offsetWidth > vw / 2; })[0];
+    if (m) [0, 9].forEach(function (by) {
+      var r = m.getBoundingClientRect(), x = r.left + r.width / 2 + by, y = r.top + r.height / 2 + by;
+      var o = { bubbles: true, cancelable: true, composed: true, view: w, clientX: x, clientY: y, screenX: x, screenY: y, pointerType: 'mouse' }, t = d.elementFromPoint(x, y) || m;
+      t.dispatchEvent(new PointerEvent('pointermove', o)); t.dispatchEvent(new MouseEvent('mousemove', o));
+    });
+    return !!m;
+  }
+  if (act == 'wake') {
+    clearInterval(w.__couchWake);
+    var left = 4;
+    if (wake()) w.__couchWake = setInterval(function () { if (!left--) clearInterval(w.__couchWake); else wake(); }, 2000);
+    return wake() ? 'woke' : 'ok';
+  }
+
   if (act == 'look') {
-    var refs = w.__couch = [], out = [], size = 0, more = 0, line = '';
+    var refs = w.__couch = [], names = w.__couchNames = [], out = [], size = 0, more = 0, line = '';
     var flush = function () { line = squash(line); if (line && size < 7000) { out.push(line.slice(0, 300)); size += line.length; } line = ''; };
     // Something else on top, such as a cookie notice.
     var covered = function (e, r) {
@@ -51,7 +69,7 @@
       if (kind == 'video') l = buffering(e) ? 'still loading' : e.paused ? 'paused' : 'playing';
       if (!l && kind != 'box') return false;
       if (refs.length >= 130 || size > 7000) { more++; return true; }
-      refs.push(e);
+      refs.push(e); names.push(name(e));
       var v = secret(e) ? ' (private: they fill this in)' : kind == 'box' ? ' = "' + squash(e.isContentEditable ? e.innerText : e.value).slice(0, 80) + '"'
         : kind == 'menu' ? ' = "' + squash(e.selectedOptions[0] && e.selectedOptions[0].text) + '" of ' + [].slice.call(e.options, 0, 25).map(function (o) { return squash(o.text); }).join(', ')
         : e.checked || e.getAttribute('aria-checked') == 'true' || e.getAttribute('aria-selected') == 'true' ? ' (on)' : e.disabled ? ' (disabled)' : '';
@@ -92,6 +110,10 @@
   }
 
   var e = (w.__couch || [])[n - 1];
+  if (e && !e.isConnected && w.__couchNames && w.__couchNames[n - 1]) { // the bar left and came back: the same button, made anew
+    e = [].filter.call(d.querySelectorAll(CONTROL), function (c) { return c.tagName == e.tagName && name(c) == w.__couchNames[n - 1]; })[0];
+    if (e) w.__couch[n - 1] = e;
+  }
   if (!e || !e.isConnected) return 'gone';
   if (act == 'show') { e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); return 'ok'; }
   if (act == 'point') {

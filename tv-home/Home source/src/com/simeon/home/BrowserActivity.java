@@ -824,6 +824,7 @@ public class BrowserActivity extends Activity {
         if (!act.equals("look")) waitForPage(6000);
         if (arriving && !act.equals("look")) return "{\"loading\":true}"; // its numbers belong to the page that's leaving
         if (act.equals("click")) {
+            if ("woke".equals(onPage("wake", 0, ""))) Thread.sleep(300);
             if (!"ok".equals(onPage("show", n, ""))) return "gone";
             Thread.sleep(250);
             final org.json.JSONObject at = new org.json.JSONObject(onPage("point", n, ""));
@@ -859,6 +860,7 @@ public class BrowserActivity extends Activity {
         }
         boolean ready = waitForPage(15000);
         if (arriving) return "{\"loading\":true}"; // the web view still has the page before it
+        if ("woke".equals(onPage("wake", 0, ""))) Thread.sleep(300);
         String page = onPage("look", 0, "");
         if (page.isEmpty()) return "failed";
         return ready ? page : new JSONObject(page).put("loading", true).toString();

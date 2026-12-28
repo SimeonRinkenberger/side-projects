@@ -168,6 +168,7 @@ enum Prompt {
         - You can read the page on the TV, click, fill in boxes and scroll. The numbers change with every copy of the page, so use the newest.
         - Pages can be slow. One marked "Still loading", or without what you expected on it, needs time: use read_page, which waits, up to five times. Never stop, or tell them you can't see the page, because it's loading.
         - Do what they asked and no more. To play something, go on until a video shows as playing, with no notice in front of it. If it's paused, press play. If it's still loading, read the page again.
+        - A menu you open over a video, such as subtitles, stays there. Once you've chosen, press the button that opened it again, so nothing covers the video.
         - (covered) means a notice is in the way. Close the notice first, choosing the answer that declines. Leave ads, offers and download buttons alone.
         - Buying, signing in, and sending or posting anything are theirs to do. Get them to that point and say what's left.
         - A player in a frame can't be read. Once the page has loaded, the play button on the remote usually starts it. Press it once: again would pause it.

@@ -71,6 +71,10 @@ if you've set a site to watch on: it opens that site's search.
 3. Open Couch, paste a key from the [Claude Console](https://platform.claude.com/keys/api-keys), and tap **Check the TV and key**.
 4. Allow the local network, microphone and speech recognition when it asks. Do this before trying Siri.
 
+**With TestFlight:** Couch can also go to phones that never meet this Mac. Archive it (`xcodebuild archive`), then upload with
+`xcodebuild -exportArchive` and the `app-store-connect` method, for internal testers only. It needs an app record in App Store
+Connect, and each build works for 90 days. Raise `CURRENT_PROJECT_VERSION` in `project.yml` for every upload.
+
 **A second phone** is the same from step 2. Give each phone its own key, so you can turn one off without the other.
 Both can be connected at once. The app stops opening when the developer profile runs out (a year at most); install it again.
 
