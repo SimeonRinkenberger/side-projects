@@ -116,4 +116,32 @@ final class CouchTests: XCTestCase {
         XCTAssertLessThanOrEqual(Titles.all.count, Titles.most)
         XCTAssertEqual(Titles.all.first, "the next episode")
     }
+
+    /// What Siri's add-on leaves is done once, and not at all once it's old.
+    func testAskedIsTakenOnce() throws {
+        try XCTSkipIf(Asked.file == nil, "built without Siri")
+        defer { try? FileManager.default.removeItem(at: Asked.file!) }
+        let first = Asked(id: "1", words: "put on something funny")
+        XCTAssertTrue(first.leave())
+        XCTAssertEqual(Asked.take(), "put on something funny")
+        XCTAssertNil(Asked.take())
+        // Siri asks again when they say "send it". That's the same request.
+        XCTAssertTrue(first.leave())
+        XCTAssertNil(Asked.take())
+        // Saying the same thing again later isn't.
+        XCTAssertTrue(Asked(id: "2", words: first.words).leave())
+        XCTAssertEqual(Asked.take(), first.words)
+        // Changing the words halfway is a new request too.
+        XCTAssertTrue(Asked(id: "2", words: "put on something sad").leave())
+        XCTAssertEqual(Asked.take(), "put on something sad")
+        XCTAssertTrue(Asked(id: "3", words: "pause", at: Date(timeIntervalSinceNow: -Asked.fresh - 1)).leave())
+        XCTAssertNil(Asked.take())
+    }
+
+    /// Apple allows an app about 1,000 phrases. Past that Siri quietly drops some.
+    func testPhrasesFit() {
+        let buttons = QuickButton.allCases.count, named = Titles.most * 4 + buttons * 4 + SleepTime.allCases.count * 4
+        XCTAssertLessThan(named + 40 + 12 * 5, 1000) // the fixed phrases, and a dozen TV apps
+        for b in QuickButton.allCases { XCTAssertNotNil(QuickButton.caseDisplayRepresentations[b], b.rawValue) }
+    }
 }

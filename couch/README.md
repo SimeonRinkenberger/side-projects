@@ -19,12 +19,24 @@ It needs the TV's Home app, version 6 or later (5 does everything except web pag
 | Any web address | "cinema.example/watch?v=9", typed exactly as it is |
 | Plain remote | "Pause", "louder", "go home", "turn on", "turn off" |
 
-**With Siri, in one breath:** Siri lets an app take only sentences and names it was given beforehand. These work:
+**With Siri, anything in one breath:** "Hey Siri, ask Couch to put on something funny and turn off in an hour". Siri treats
+"ask Couch to…" as a message to someone called Couch, so Couch takes messages. Three things to know:
+
+- Siri may ask whether to use Couch or Messages. Pick Couch. To skip the question, start with "**Couch message**" instead:
+  "Hey Siri, Couch message, put on something funny".
+- Siri then shows the words and asks whether to send them. Couch has already started by then, so you can ignore it.
+- Don't add a contact called Couch. Siri would send everything to that contact in Messages.
+
+This needs Apple's permission (step 2 below).
+
+**With Siri, without the message:** Siri also lets an app give it sentences and names beforehand. These skip both questions:
 
 - "Ask Couch to play Paradise", "ask Couch to play the next episode". They turn the TV on by themselves.
 - "Ask Couch to turn on the TV and play Paradise", also "turn my TV on". Not "turn the TV on": Siri goes looking for a speaker.
 - "Turn on Couch", "turn off Couch", "turn off Couch in 45 minutes" (15, 30, 45, 60, 90 or 120)
-- "Pause on Couch", also resume, mute, volume up, volume down, go home, go back
+- "Pause on Couch" or "ask Couch to pause", also resume, mute, volume up, volume down, go home, go back
+- "Ask Couch to skip the intro", also start over, skip ahead, rewind, play the previous episode, make it full screen,
+  turn on subtitles, turn off subtitles
 - "Open YouTube on Couch", or any app on the TV, once Couch has been opened and seen the TV
 
 Siri knows about 170 titles: the ones you've asked Couch for before, then what's popular on Apple's charts, refreshed every few days.
@@ -33,11 +45,11 @@ site you watch on from `Local.xcconfig`. Siri may ask which app the first times:
 
 Don't start with "open Couch and…": Siri opens the app and drops the rest.
 
-**Anything else in one breath:** double-tap the back of the phone and talk. To set it up, open the Shortcuts app, tap **+**, search for
+**Without Siri:** double-tap the back of the phone and talk. To set it up, open the Shortcuts app, tap **+**, search for
 Couch's **Listen**, add it and save. Then choose it in Settings > Accessibility > Touch > **Back Tap** > Double Tap.
 Couch opens already listening, and starts when you stop talking.
 
-**Anything else with Siri:** say "Hey Siri, ask Couch", wait for "What should the TV do?", then say it. Siri only waits about 30 seconds.
+**In two steps:** say "Hey Siri, ask Couch", wait for "What should the TV do?", then say it. Siri only waits about 30 seconds.
 If a job takes longer, it says "Still working on it" and Couch carries on, for up to four minutes, even with the phone locked.
 iOS would normally stop it after 30 seconds, so while it works it plays silence, which lets an app keep going.
 
@@ -53,8 +65,8 @@ if you've set a site to watch on: it opens that site's search.
 
 1. Copy `Local.example.xcconfig` to `Local.xcconfig` and fill in your Apple developer team, the TV's address and,
    if you like, the search page and name of the site you watch on. That file stays out of git.
-2. Sign in at Xcode > Settings > Apple Accounts. Adding a new phone needs it, and so does playing any title through Siri;
-   without it Siri knows only the titles above. Then plug in the iPhone, unlock it, tap **Trust**, and double-click **Install Couch.command** (it needs Xcode and
+2. Sign in at Xcode > Settings > Apple Accounts. Adding a new phone needs it, and so do "ask Couch to…" with any words and playing any title through Siri;
+   without it Siri knows only the sentences and titles above. Then plug in the iPhone, unlock it, tap **Trust**, and double-click **Install Couch.command** (it needs Xcode and
    `brew install xcodegen`). A new phone also needs Settings > Privacy & Security > **Developer Mode** turned on.
 3. Open Couch, paste a key from the [Claude Console](https://platform.claude.com/keys/api-keys), and tap **Check the TV and key**.
 4. Allow the local network, microphone and speech recognition when it asks. Do this before trying Siri.

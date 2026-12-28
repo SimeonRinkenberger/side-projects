@@ -15,9 +15,12 @@ struct MainView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { VoiceBar(showSettings: $showSettings) }
             .background(Color.night.ignoresSafeArea())
             .sheet(isPresented: $showSettings) { SettingsView() }
-            .onChange(of: scene) { _, now in if now == .active { reload += 1; getSiriReady() } }
+            .onChange(of: scene) { _, now in if now == .active { reload += 1; getSiriReady(); takeUpAsked() } }
             .onChange(of: showSettings) { getSiriReady() }
     }
+
+    /// Siri opened the app to get something done, because it couldn't be woken.
+    private func takeUpAsked() { if let words = Asked.take() { Voice.shared.ask(words) } }
 
     /// "Play … on Couch" needs a yes to Siri, and "open … on Couch" needs the names of the TV's apps.
     private func getSiriReady() {

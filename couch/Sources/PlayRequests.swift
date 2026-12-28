@@ -1,11 +1,24 @@
 import Intents
 import SwiftUI
 
+/// What Siri sends Couch while it's in the background: things to play, and whole requests by way of the add-on in Talk/.
+///
 /// "Hey Siri, play Arrival on Couch", in one go. Siri hands anything with "play" to media apps, and this is how
 /// Couch says it's one. iOS runs the app in the background for it.
 final class PlayRequests: NSObject, UIApplicationDelegate, INPlayMediaIntentHandling {
     func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
         intent is INPlayMediaIntent ? self : nil
+    }
+
+    /// The add-on left words and woke the app. See Asked.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession id: String, completionHandler: @escaping () -> Void) {
+        guard id.hasPrefix(Asked.session) else { return completionHandler() }
+        // The download itself doesn't matter. Picking it up lets iOS forget it, and wake Couch straight away next time.
+        URLSession(configuration: Asked.wakeSession(id)).finishTasksAndInvalidate()
+        Task { @MainActor in
+            if let words = Asked.take() { _ = await Voice.shared.askAndWait(words) }
+            completionHandler()
+        }
     }
 
     /// Any title will do: finding it is Claude's job.

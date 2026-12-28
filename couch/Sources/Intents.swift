@@ -46,8 +46,10 @@ extension AskCouch {
 /// The buttons worth saying in one breath: "Hey Siri, pause on Couch."
 enum QuickButton: String, AppEnum {
     case pause, play, mute, home, back, louder, quieter
-    /// Not a real button, but the thing most worth saying in one go. Claude does it.
-    case nextEpisode = "play the next episode"
+    /// Not real buttons, but things worth saying in one go. Claude does them.
+    case nextEpisode = "play the next episode", previousEpisode = "play the previous episode", startOver = "start this over from the beginning"
+    case skipIntro = "skip the intro", ahead = "skip ahead 30 seconds", rewind = "go back 30 seconds"
+    case fullScreen = "make the video full screen", subtitlesOn = "turn on subtitles", subtitlesOff = "turn off subtitles"
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Button"
     static let caseDisplayRepresentations: [QuickButton: DisplayRepresentation] = [
@@ -55,6 +57,14 @@ enum QuickButton: String, AppEnum {
         .louder: DisplayRepresentation(title: "Volume up", synonyms: ["Louder", "Turn it up"]),
         .nextEpisode: DisplayRepresentation(title: "Play the next episode", synonyms: ["Next episode", "Play next episode", "Go to the next episode", "Skip to the next episode"]),
         .quieter: DisplayRepresentation(title: "Volume down", synonyms: ["Quieter", "Turn it down"]),
+        .previousEpisode: DisplayRepresentation(title: "Play the previous episode", synonyms: ["Previous episode", "Play the last episode", "Go back an episode"]),
+        .startOver: DisplayRepresentation(title: "Start over", synonyms: ["Start it over", "Start from the beginning", "Restart it"]),
+        .skipIntro: DisplayRepresentation(title: "Skip the intro", synonyms: ["Skip intro"]),
+        .ahead: DisplayRepresentation(title: "Skip ahead", synonyms: ["Fast forward", "Skip forward", "Go forward"]),
+        .rewind: DisplayRepresentation(title: "Rewind", synonyms: ["Skip back", "Go back a bit", "Go back 30 seconds"]),
+        .fullScreen: DisplayRepresentation(title: "Make it full screen", synonyms: ["Full screen", "Go full screen"]),
+        .subtitlesOn: DisplayRepresentation(title: "Turn on subtitles", synonyms: ["Turn subtitles on", "Subtitles on", "Turn on captions"]),
+        .subtitlesOff: DisplayRepresentation(title: "Turn off subtitles", synonyms: ["Turn subtitles off", "Subtitles off", "Turn off captions"]),
     ]
 }
 

@@ -127,6 +127,22 @@ public class BrowserActivity extends Activity {
         + "iframe[src*=\"doubleclick.net\"],iframe[src*=\"googlesyndication.com\"],iframe[src*=\"amazon-adsystem.com\"]"
         + "{display:none!important}';(document.head||document.documentElement).appendChild(s);})()";
 
+    /**
+     * Players put their bar away a few seconds after the mouse last moved. Here a page never sees the mouse, so when a video starts
+     * by itself, or Couch presses play, the bar would stay up for good. So each start gets one small move of a made-up mouse.
+     */
+    private static final String HIDE_PLAYER_BAR = "(function(){if(window.__couchBar)return;window.__couchBar=1;var due=new WeakSet();"
+        + "function move(v){if(v.tagName!='VIDEO'||v.paused||v.offsetWidth<innerWidth/2)return;var r=v.getBoundingClientRect();"
+        + "[0,9].forEach(function(d){var x=r.left+r.width/2+d,y=r.top+r.height/2+d,e=document.elementFromPoint(x,y)||v,"
+        + "o={bubbles:true,cancelable:true,composed:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,pointerType:'mouse'};"
+        + "e.dispatchEvent(new PointerEvent('pointermove',o));e.dispatchEvent(new MouseEvent('mousemove',o))})}"
+        + "function soon(v){setTimeout(function(){move(v)},1000)}"
+        + "function all(){[].forEach.call(document.querySelectorAll('video'),soon)}"
+        // Only after a start: "playing" also comes after every hiccup, and the bar shouldn't pop up for those.
+        + "document.addEventListener('play',function(e){due.add(e.target)},true);"
+        + "document.addEventListener('playing',function(e){if(due.delete(e.target))soon(e.target)},true);"
+        + "document.addEventListener('fullscreenchange',all);document.addEventListener('webkitfullscreenchange',all);all()})()";
+
     int dp(float v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
@@ -321,7 +337,11 @@ public class BrowserActivity extends Activity {
                 if (req.isForMainFrame()) tryAnother(e.getErrorCode());
             }
 
-            @Override public void onPageCommitVisible(WebView v, String url) { guess = null; arriving = false; }
+            @Override public void onPageCommitVisible(WebView v, String url) {
+                guess = null;
+                arriving = false;
+                v.evaluateJavascript(HIDE_PLAYER_BAR, null);
+            }
 
             @Override public void onPageStarted(WebView v, String url, Bitmap favicon) {
                 arriving = true;
@@ -351,6 +371,7 @@ public class BrowserActivity extends Activity {
                 if (url != null && url.startsWith("http")) {
                     remember(url, v.getTitle());
                     v.evaluateJavascript(HIDE_AD_SLOTS, null);
+                    v.evaluateJavascript(HIDE_PLAYER_BAR, null);
                 }
             }
         });

@@ -37,13 +37,14 @@ build() {
     -derivedDataPath build -allowProvisioningUpdates -allowProvisioningDeviceRegistration > "$OUT/build.log" 2>&1
 }
 build || {
-  # Siri's "play" permission needs Xcode signed in. Everything else works without it.
-  if grep -qi "error:.*siri" "$OUT/build.log"; then
-    NOTE="Siri will know about 170 titles. For any title, sign in at Xcode > Settings > Apple Accounts, then run this again."
+  # Siri's permission needs Xcode signed in. Everything else works without it.
+  if grep -qiE "error:.*(siri|app groups?|application-groups)" "$OUT/build.log"; then
+    NOTE="Siri will know about 170 titles and a few commands. To ask for anything, sign in at Xcode > Settings > Apple Accounts, then run this again."
     # In a file, because Xcode checks permissions without looking at settings from the command line.
-    echo "SIRI_ENTITLEMENTS =" > build/WithoutSiri.xcconfig
+    print "SIRI_ENTITLEMENTS =\nTALK_ENTITLEMENTS =" > build/WithoutSiri.xcconfig
     # Otherwise Siri offers it every "play" and then says Couch isn't set up for that.
     /usr/libexec/PlistBuddy -c "Delete :INIntentsSupported" -c "Delete :INSupportedMediaCategories" Info.plist
+    /usr/libexec/PlistBuddy -c "Delete :NSExtension:NSExtensionAttributes:IntentsSupported:0" Talk/Info.plist
     build
   else false; fi
 } || {

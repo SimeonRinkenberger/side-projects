@@ -7,6 +7,7 @@ import UIKit
 enum Awake {
     private static var jobs = 0
     private static var silence: AVAudioPlayer?
+    private static var again: Task<Void, Never>?
     private static var watching: [NSObjectProtocol] = []
 
     static func during<T>(_ job: () async throws -> T) async rethrows -> T {
@@ -41,10 +42,22 @@ enum Awake {
             silence = try AVAudioPlayer(data: second)
             silence?.numberOfLoops = -1
             silence?.play()
-        } catch { silence = nil } // then it has the 30 seconds
+        } catch { silence = nil }
+        // Siri may still be talking, or start to, and then sound has to wait. Look again until it's on.
+        guard again == nil else { return }
+        again = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled, silence?.isPlaying != true else { continue }
+                silence = nil
+                play()
+            }
+        }
     }
 
     private static func hush() {
+        again?.cancel()
+        again = nil
         guard silence != nil else { return }
         silence?.stop()
         silence = nil

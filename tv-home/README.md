@@ -124,12 +124,21 @@ The address handling is tested in an emulator.
 Tested in an emulator. On the TV: opening an episode, waiting 20 seconds for it to load, reading it, and pressing Resume until it played.
 Limits: anyone on your Wi-Fi can use the remote, and that now includes reading the page that's open.
 
+### 6.1: the player's own bar goes away
+
+Web players hide their pause bar a few seconds after the mouse last moved. Here pages never see the mouse (see "no mouse-hover
+effects" below), so when a video started by itself, or Couch pressed play, the bar stayed up for the whole episode. The browser
+now gives a big video one small made-up mouse move a second after it starts or goes full screen, and the player hides its bar.
+It stays up while paused, and doesn't pop up after a loading hiccup. Videos inside a frame from another site aren't covered.
+
+Tested on the real site in Chrome on a Mac, in and out of full screen, with the same script and the player layout the TV gets. **Not on the TV yet.**
+
 ## Files
 
 - `Install Home Screen.command` — install/update the app, turn off the stock launcher, switch on the guard, check it.
 - `Undo Fix TV.command` — put everything back to factory: stock launcher and apps on, guard off, custom app removed, restart.
 - `Diagnose TV.command` — read-only; saves `diag.txt` for Claude to read if something misbehaves.
-- `Home.apk` — the built app (v6.0). `_archive/Home v3.apk` is the version before the phone remote.
+- `Home.apk` — the built app (v6.1). `_archive/Home v3.apk` is the version before the phone remote.
 - `Home source/` — the app's source code. Rebuild with `Home source/build.sh`.
   **Keep `home.keystore`**: the TV only accepts updates signed with the same key.
 - `disabled.txt` / `removed.txt` / `packages-before.txt` — what was turned off, for Undo.
