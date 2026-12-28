@@ -6,6 +6,7 @@ struct MainView: View {
     @State private var showSettings = Settings.claudeKey == nil
     @AppStorage("tvAddress") private var address = Settings.tvAddress // follows Settings as soon as it is saved
     @State private var reload = 0
+    @State private var offeredKey: String?
     @Environment(\.scenePhase) private var scene
 
     var body: some View {
@@ -14,7 +15,8 @@ struct MainView: View {
             .ignoresSafeArea(.keyboard)
             .safeAreaInset(edge: .bottom, spacing: 0) { VoiceBar(showSettings: $showSettings) }
             .background(Color.night.ignoresSafeArea())
-            .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(isPresented: $showSettings) { SettingsView(offered: $offeredKey) }
+            .onOpenURL { if let k = KeyCode.key(from: $0) { offeredKey = k; showSettings = true } }
             .onChange(of: scene) { _, now in if now == .active { reload += 1; getSiriReady(); takeUpAsked() } }
             .onChange(of: showSettings) { getSiriReady() }
     }

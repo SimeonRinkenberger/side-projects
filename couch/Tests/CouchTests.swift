@@ -144,4 +144,17 @@ final class CouchTests: XCTestCase {
         XCTAssertLessThan(named + 40 + 12 * 5, 1000) // the fixed phrases, and a dozen TV apps
         for b in QuickButton.allCases { XCTAssertNotNil(QuickButton.caseDisplayRepresentations[b], b.rawValue) }
     }
+
+    /// A shared key has to survive the code, and nothing else may pass for one.
+    func testSharedKey() throws {
+        let key = "sk-ant-api03-" + String(repeating: "aB3_-", count: 19) + "AA"
+        XCTAssertEqual(KeyCode.key(from: try XCTUnwrap(URL(string: KeyCode.link(for: key)))), key)
+        let image = try XCTUnwrap(KeyCode.image(for: key)?.cgImage)
+        let codes = CIDetector(ofType: CIDetectorTypeQRCode, context: nil)?.features(in: CIImage(cgImage: image)) as? [CIQRCodeFeature]
+        XCTAssertEqual(codes?.first?.messageString, KeyCode.link(for: key))
+        for bad in ["com.simeon.couch://key", "com.simeon.couch://key#hello", "com.simeon.couch://other#\(key)", "https://key/#\(key)",
+                    "com.simeon.couch://key#sk-ant-a%20b", "com.simeon.couch://key#sk-ant-" + String(repeating: "a", count: 400)] {
+            XCTAssertNil(KeyCode.key(from: try XCTUnwrap(URL(string: bad))), bad)
+        }
+    }
 }

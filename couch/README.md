@@ -75,7 +75,9 @@ if you've set a site to watch on: it opens that site's search.
 `xcodebuild -exportArchive` and the `app-store-connect` method, for internal testers only. It needs an app record in App Store
 Connect, and each build works for 90 days. Raise `CURRENT_PROJECT_VERSION` in `project.yml` for every upload.
 
-**A second phone** is the same from step 2. Give each phone its own key, so you can turn one off without the other.
+**A second phone** is the same from step 2. To use the same Claude key there, open Couch's settings on the phone that has it,
+tap **Share with another phone**, and scan the code with the other phone's Camera. Both then count on one bill, and turning the key off
+stops both; give each phone its own key if you don't want that.
 Both can be connected at once. The app stops opening when the developer profile runs out (a year at most); install it again.
 
 By estimate a request costs under a cent, a job on a web page one or two, plus one cent for each web search. Set a monthly spend limit in the Console if you
@@ -97,7 +99,8 @@ pay for usage. To spend less, change the model in `Sources/Settings.swift`.
   and never reads or fills password and card boxes. A button with unusual wording could get past that, so watch the screen.
 - The TV remembers the last 150 pages it stayed on, so a show carries on at the episode you left. Claude is only told about pages
   whose title matches what you just said.
-- The key stays in the phone's Keychain. It never goes to the TV, where anyone on the Wi-Fi could use it.
+- The key stays in the phone's Keychain, unless you share it with another phone: Couch then checks it's you and shows it as a code,
+  and the other phone asks before it saves it. It never goes to the TV, where anyone on the Wi-Fi could use it.
 - Text from web pages on the TV is passed to Claude as information, never as instructions.
 
 ## Tests
