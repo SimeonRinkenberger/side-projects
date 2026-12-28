@@ -571,13 +571,17 @@ final class RemoteServer {
     /** Page work waits for pages to load, so it has its own thread and the remote's buttons stay quick. */
     private final java.util.concurrent.ExecutorService pages = java.util.concurrent.Executors.newSingleThreadExecutor();
 
+    /** When the browser was last asked to open. */
+    private volatile long openedAt = -15000;
+
     private void usePage(final Client c, final JSONObject j) {
         pages.execute(new Runnable() {
             @Override public void run() {
                 String result = "nobrowser";
                 try {
-                    // It may be opening right now.
-                    for (int i = 0; i < 10 && BrowserActivity.live == null; i++) Thread.sleep(300);
+                    // It may be opening right now, which takes a while when the TV has just been turned on.
+                    long until = Math.max(SystemClock.elapsedRealtime(), openedAt + 15000);
+                    while (BrowserActivity.live == null && SystemClock.elapsedRealtime() < until) Thread.sleep(300);
                     BrowserActivity b = BrowserActivity.live;
                     if (b != null) result = b.page(j.optString("a", "look"), j.optInt("n"), j.optString("s"), j.optBoolean("enter"));
                 } catch (Exception e) {
@@ -597,6 +601,7 @@ final class RemoteServer {
         if (q.trim().isEmpty()) return;
         BrowserActivity b = BrowserActivity.live;
         if (b != null) { b.remoteOpen(q); return; }
+        openedAt = SystemClock.elapsedRealtime();
         app.startActivity(new Intent(app, BrowserActivity.class).putExtra(BrowserActivity.EXTRA_GO, q)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }

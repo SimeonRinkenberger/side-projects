@@ -115,7 +115,7 @@ The address handling is tested in an emulator.
 ## Version 6 (added Dec 27, 2026)
 
 - **Voice can use web pages.** For the Couch app, the browser can hand over a page as text with everything clickable numbered,
-  then click, fill in and scroll by number. It refuses buttons that buy, sign in, send or post when their wording says so, and never
+  then click, fill in and scroll by number, waiting for slow pages to load first. It refuses buttons that buy, sign in, send or post when their wording says so, and never
   shares or fills password and card boxes.
 - **It remembers the last 150 pages it stayed on**, so "play Paradise" goes back to the episode you left, and "the next episode"
   knows which one that is. That list stays on the TV; Couch can only ask for pages matching a title, or the last three episodes.

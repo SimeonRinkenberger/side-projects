@@ -23,11 +23,10 @@ struct AskCouch: AppIntent {
 
 extension AskCouch {
     /// Siri gives up on an app after about 30 seconds, and a job on a web page can take longer.
-    /// So it gets an answer before that, and the job carries on: iOS gives the app about 30 seconds more.
+    /// So it gets an answer before that, and the job carries on.
     @MainActor
     static func answer(_ words: String, waiting seconds: TimeInterval = 24, brain: Brain = .shared) async -> Reply {
-        let app = UIApplication.shared, stay = app.beginBackgroundTask()
-        return await withCheckedContinuation { done in
+        await withCheckedContinuation { done in
             var answered = false
             func answer(_ r: Reply) {
                 guard !answered else { return }
@@ -35,8 +34,9 @@ extension AskCouch {
                 done.resume(returning: r)
             }
             Task {
-                defer { app.endBackgroundTask(stay) }
-                do { answer(try await brain.handle(words, within: seconds + 26)) } catch { answer(Reply(text: error.localizedDescription)) }
+                await Awake.during {
+                    do { answer(try await brain.handle(words)) } catch { answer(Reply(text: error.localizedDescription)) }
+                }
             }
             Task { try? await Task.sleep(for: .seconds(seconds)); answer(Reply(text: "Still working on it. Watch the TV.")) }
         }

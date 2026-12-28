@@ -357,6 +357,7 @@ public class BrowserActivity extends Activity {
 
         web.setWebChromeClient(chrome = new WebChromeClient() {
             @Override public void onProgressChanged(WebView v, int p) {
+                loaded = p;
                 progress.setScaleX(p / 100f);
                 progress.setVisibility(p >= 100 ? View.INVISIBLE : View.VISIBLE);
             }
@@ -788,6 +789,10 @@ public class BrowserActivity extends Activity {
 
     /** A new page is on its way, so what's in the web view is still the old one. */
     private volatile boolean arriving;
+    /** How much of the page is in, in percent. It drops as soon as a link is followed, well before the next page shows. */
+    private volatile int loaded = 100;
+    /** A page that was still loading after a full wait, so it isn't given another one that long. */
+    private String slow;
     private static String pageScript;
 
     /**
@@ -795,7 +800,8 @@ public class BrowserActivity extends Activity {
      * Or with one word when it couldn't: "gone", "theirs" (a button the person has to press themselves), "private", "notbox", "nochoice".
      */
     String page(String act, int n, String text, boolean enter) throws Exception {
-        waitForPage();
+        if (!act.equals("look")) waitForPage(6000);
+        if (arriving && !act.equals("look")) return "{\"loading\":true}"; // its numbers belong to the page that's leaving
         if (act.equals("click")) {
             if (!"ok".equals(onPage("show", n, ""))) return "gone";
             Thread.sleep(250);
@@ -830,23 +836,37 @@ public class BrowserActivity extends Activity {
             onPage("scroll", n, "");
             Thread.sleep(400);
         }
-        waitForPage();
+        boolean ready = waitForPage(15000);
+        if (arriving) return "{\"loading\":true}"; // the web view still has the page before it
         String page = onPage("look", 0, "");
-        if (page.contains("\"text\":\"\"")) { // some pages finish loading, then draw themselves
-            Thread.sleep(1500);
-            waitForPage();
-            page = onPage("look", 0, "");
-        }
-        return page.isEmpty() ? "failed" : page;
+        if (page.isEmpty()) return "failed";
+        return ready ? page : new JSONObject(page).put("loading", true).toString();
     }
 
-    /** Until nothing on the page has changed for a moment, or six seconds. */
-    private void waitForPage() throws Exception {
+    /**
+     * Waits until the page is there and nothing on it has changed for a moment. A page that's plainly still loading (the next one
+     * hasn't arrived, it's blank, or it shows a spinner) gets up to `most` ms; one that only keeps changing gets six seconds.
+     * False when it's still loading after that.
+     */
+    private boolean waitForPage(long most) throws Exception {
         String before = "";
-        for (long end = SystemClock.uptimeMillis() + 6000; SystemClock.uptimeMillis() < end; Thread.sleep(300)) {
-            String now = arriving ? "" : onPage("pulse", 0, "");
-            if (now.startsWith("complete") && now.equals(before)) return;
-            before = now;
+        long start = SystemClock.uptimeMillis(), busyAt = start;
+        while (true) {
+            String now = onPage("pulse", 0, "");
+            // A finished page that starts loading again is on its way to the next one.
+            boolean busy = arriving || now.isEmpty() || now.startsWith("busy") || now.startsWith("complete") && loaded < 100;
+            if (!busy && now.startsWith("complete") && now.equals(before)) return true;
+            long at = SystemClock.uptimeMillis();
+            if (busy) busyAt = at;
+            else if (at - busyAt > 6000) return true;
+            String url = String.valueOf(pageUrl);
+            if (busy && at - start > (!arriving && url.equals(slow) ? Math.min(most, 5000) : most)) {
+                if (!arriving && most > 6000) slow = url;
+                if (loaded >= 100) arriving = false; // it was never a page: a download, say
+                return false;
+            }
+            before = busy ? "" : now;
+            Thread.sleep(300);
         }
     }
 

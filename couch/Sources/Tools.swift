@@ -13,7 +13,7 @@ enum Tools {
         t += [
             tool("open_link", "Opens a web page in the TV's browser and gives you the page. Use an address from your web search results, a page they watched before, one on a site they named themselves, or a site's front page. Any other address is refused, because it may not exist.",
                  ["url": str("Full address, starting with https://")], required: ["url"]),
-            tool("read_page", "Reads the web page that's open on the TV: its text, with everything that can be clicked or filled in numbered like [3]. Opening, clicking, filling and scrolling already give you the page, so use this only for a page that was open before.", [:], required: []),
+            tool("read_page", "Waits for the web page that's open on the TV to load, then reads it: its text, with everything that can be clicked or filled in numbered like [3]. Opening, clicking, filling and scrolling already give you the page, so use this for a page that was open before, or one that was still loading.", [:], required: []),
             tool("click", "Clicks something on the page by its number, waits, and gives you the page as it is then.", ["number": int("The number in brackets, from the newest copy of the page")], required: ["number"]),
             tool("fill_box", "Replaces what's in a text box on the page, or chooses from a menu, and gives you the page as it is then.",
                  ["number": int("The box's number, from the newest copy of the page"), "text": str("What to type, or the menu choice exactly as listed"), "enter": ["type": "boolean", "description": "Press Enter afterwards, for a search box"]], required: ["number", "text"]),
@@ -112,14 +112,14 @@ enum Tools {
 
     private static func open(_ address: String, on tv: TV) async throws -> String {
         try await tv.send(["t": "open", "q": address])
-        guard await tv.state.version >= 6 else { return "The TV is opening the page. You can't see it, so they'll take it from there." }
+        guard await tv.state.version >= 6 else { return "The TV is opening the page, but its Home app is too old to show it to you, so you can't go further. Say that the page is open, and that Couch can press play once the TV's Home app is updated." }
         do { return try await page("look", on: tv) } catch let e as ToolError { return "The TV is opening the page, but it couldn't be read: \(e.message)" }
     }
 
     /// Does one thing on the page that's open and gives back the page after it.
     private static func page(_ act: String, _ more: [String: Any] = [:], on tv: TV) async throws -> String {
         guard await tv.state.version >= 6 else { throw ToolError(message: needsUpdate) }
-        let answer = try await tv.send(["t": "page", "a": act].merging(more) { a, _ in a }, within: 30)
+        let answer = try await tv.send(["t": "page", "a": act].merging(more) { a, _ in a }, within: 45)
         if let j = (try? JSONSerialization.jsonObject(with: Data(answer.utf8))) as? [String: Any] { return Prompt.page(j) }
         let why = switch answer {
         case "gone": "That number isn't on the page any more. Read the page again."
@@ -166,10 +166,11 @@ enum Prompt {
 
         Using web pages:
         - You can read the page on the TV, click, fill in boxes and scroll. The numbers change with every copy of the page, so use the newest.
-        - Do what they asked and no more. When a video shows as playing or still loading, you're done. If it's paused, press play.
+        - Pages can be slow. One marked "Still loading", or without what you expected on it, needs time: use read_page, which waits, up to five times. Never stop, or tell them you can't see the page, because it's loading.
+        - Do what they asked and no more. To play something, go on until a video shows as playing, with no notice in front of it. If it's paused, press play. If it's still loading, read the page again.
         - (covered) means a notice is in the way. Close the notice first, choosing the answer that declines. Leave ads, offers and download buttons alone.
         - Buying, signing in, and sending or posting anything are theirs to do. Get them to that point and say what's left.
-        - A player in a frame can't be read. The play button on the remote usually starts it.
+        - A player in a frame can't be read. Once the page has loaded, the play button on the remote usually starts it. Press it once: again would pause it.
         - If a page asks whether they're a robot, leave that to them.
 
         Your last message is read out loud by Siri. Make it one short sentence saying what you did, in plain words: no lists, symbols or web addresses. Give a film's year when there's more than one with that name. End with a question mark only when you need an answer. If a tool failed, say so.
@@ -194,7 +195,7 @@ enum Prompt {
         <page>
         Title: \(clean(j["title"] as? String ?? ""))
         Address: \(clean(j["url"] as? String ?? ""))
-        Scrolled: \(j["at"] as? Int ?? 0)%\(more > 0 ? ", with \(more) more things to click further away" : "")
+        \(j["loading"] as? Bool == true ? "Still loading. Read the page again before you decide anything.\n" : "")Scrolled: \(j["at"] as? Int ?? 0)%\(more > 0 ? ", with \(more) more things to click further away" : "")
         \(text.isEmpty ? "(Nothing readable here yet.)" : text)
         </page>
         """

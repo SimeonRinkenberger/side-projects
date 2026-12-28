@@ -30,7 +30,7 @@ final class Brain {
     init() {}
     init(claudeBase: URL) { self.claudeBase = claudeBase }
 
-    func handle(_ request: String, within seconds: TimeInterval = 90) async throws -> Reply {
+    func handle(_ request: String, within seconds: TimeInterval = 240) async throws -> Reply {
         let said = request.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !said.isEmpty else { return Reply(text: "I didn't catch that.") }
 

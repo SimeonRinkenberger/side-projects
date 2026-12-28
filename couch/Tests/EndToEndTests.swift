@@ -100,6 +100,18 @@ final class EndToEndTests: XCTestCase {
         XCTAssertEqual(later.text, "Paradise episode 4 is playing.")
     }
 
+    /// A slow server, spinners, and a video that has to load and then be started: it waits for each and carries on.
+    func testWaitsForSlowPagesAndPressesPlay() async throws {
+        Settings.siteSearch = "http://127.0.0.1:18091/slow/search?q={title}"
+        let r = try await brain.handle("Play Paradise and start over")
+        XCTAssertEqual(r.text, "Paradise episode 2 is playing.")
+        let c = try await TV.connect()
+        let page = try await c.send(["t": "page", "a": "look"], within: 45)
+        await c.close()
+        XCTAssertTrue(page.contains("video playing"), page)
+        XCTAssertTrue(page.contains("/slow/watch/tv/7/1/2"), page)
+    }
+
     func testFillsInAPageButLeavesBuyingToThem() async throws {
         Settings.siteSearch = "http://127.0.0.1:18091/search?q={title}"
         let r = try await brain.handle("Open the shop at 127.0.0.1 and buy me a large one")

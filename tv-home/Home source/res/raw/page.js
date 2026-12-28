@@ -18,7 +18,24 @@
   function theirs(e) { var l = name(e); return l.length < 45 && (e.tagName == 'A' ? THEIR_LINKS : THEIRS).test(l) || e.type == 'submit' && e.form && [].some.call(e.form.elements, secret); }
   function shown(e, r, s) { return r.width > 2 && r.height > 2 && s.visibility == 'visible' && +s.opacity > 0.05; }
 
-  if (act == 'pulse') return d.readyState + ' ' + d.getElementsByTagName('*').length + ' ' + squash(d.body && d.body.innerText).length + ' ' + location.href;
+  // A player that's getting its video. One that hasn't been started also has none yet, but isn't fetching any.
+  function buffering(m) { return m.readyState < 3 && (!m.paused || m.networkState == 2); }
+
+  // Whether it has finished loading, and something that changes whenever the page does.
+  if (act == 'pulse') {
+    var seen = function (e) {
+      var r = e.getBoundingClientRect();
+      return r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw && shown(e, r, getComputedStyle(e)) && (!e.checkVisibility || e.checkVisibility({ checkOpacity: true }));
+    };
+    var words = squash(d.body && d.body.innerText), players = [].filter.call(d.querySelectorAll('video'), function (m) { return m.offsetWidth > 200 && seen(m); });
+    var waiting = !words && !d.querySelector('a[href],button,input,video,iframe,canvas') || players.some(buffering)
+      || [].some.call(d.querySelectorAll('[aria-busy=true],[role=progressbar]:not([aria-valuenow]),[class*=spin i],[class*=load i],[class*=skeleton i],[class*=shimmer i],[class*=pulse i]'), function (e) {
+        var c = e.getAttribute('class') || '', r = e.getBoundingClientRect();
+        if (/^(BODY|HTML|A|BUTTON)$/.test(e.tagName) || squash(e.innerText).length > 60) return false;
+        return (e.matches('[aria-busy=true],[role=progressbar]') || /(^|[-_\s])(spin|spinner|loader|loading|skeleton|shimmer)([-_\s]|$)/i.test(c) || /(^|\s)animate-pulse(\s|$)/.test(c) && r.width > 60 && r.height > 30) && seen(e);
+      });
+    return (waiting ? 'busy ' : '') + d.readyState + ' ' + d.getElementsByTagName('*').length + ' ' + words.length + ' ' + players.map(function (m) { return m.paused; }) + ' ' + location.href;
+  }
 
   if (act == 'look') {
     var refs = w.__couch = [], out = [], size = 0, more = 0, line = '';
@@ -31,7 +48,7 @@
     };
     var control = function (e, r) {
       var l = name(e), t = e.tagName, kind = typed(e) ? 'box' : t == 'A' || e.getAttribute('role') == 'link' ? 'link' : t == 'SELECT' ? 'menu' : t == 'VIDEO' ? 'video' : 'button';
-      if (kind == 'video') l = !e.paused ? 'playing' : e.readyState < 3 ? 'still loading' : 'paused';
+      if (kind == 'video') l = buffering(e) ? 'still loading' : e.paused ? 'paused' : 'playing';
       if (!l && kind != 'box') return false;
       if (refs.length >= 130 || size > 7000) { more++; return true; }
       refs.push(e);

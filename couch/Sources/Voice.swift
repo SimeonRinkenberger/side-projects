@@ -84,7 +84,7 @@ final class Voice: ObservableObject {
         phase = .thinking
         run = Task {
             do {
-                let reply = try await Brain.shared.handle(words)
+                let reply = try await Awake.during { try await Brain.shared.handle(words) }
                 guard !Task.isCancelled else { return }
                 phase = .done(reply)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)

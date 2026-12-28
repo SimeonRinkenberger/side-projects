@@ -40,6 +40,7 @@ targets:
         NSSiriUsageDescription: Siri passes on what you ask Couch to play.
         INIntentsSupported: [INPlayMediaIntent]
         INSupportedMediaCategories: [INMediaCategoryVideo, INMediaCategoryGeneral]
+        UIBackgroundModes: [audio] # see Awake.swift
         NSLocalNetworkUsageDescription: Couch controls the TV over your Wi-Fi.
         # The TV's remote is plain http on the home network.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true, NSAllowsArbitraryLoadsInWebContent: true }

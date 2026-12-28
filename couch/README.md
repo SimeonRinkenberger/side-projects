@@ -38,7 +38,8 @@ Couch's **Listen**, add it and save. Then choose it in Settings > Accessibility 
 Couch opens already listening, and starts when you stop talking.
 
 **Anything else with Siri:** say "Hey Siri, ask Couch", wait for "What should the TV do?", then say it. Siri only waits about 30 seconds.
-If a job takes longer, it says "Still working on it" and Couch carries on for up to about 25 seconds more.
+If a job takes longer, it says "Still working on it" and Couch carries on, for up to four minutes, even with the phone locked.
+iOS would normally stop it after 30 seconds, so while it works it plays silence, which lets an app keep going.
 
 The first time, Siri asks whether to turn on Couch shortcuts. Say yes.
 
@@ -73,6 +74,8 @@ pay for usage. To spend less, change the model in `Sources/Settings.swift`.
 - If a safety filter wrongly declines a request, Anthropic's API tries another model.
 - With a site set, a title opens that site's search results, and Claude picks the match and plays it. Without one, it finds a page.
 - **On a web page**, the TV sends Claude the page's text with everything clickable numbered, and Claude answers with a number.
+- **Slow pages are waited for**: up to 15 seconds at a time while the next page hasn't come, it's blank, or a spinner or a loading video
+  shows. If it's still loading then, the TV says so and Claude looks again before going on.
   It can't see pictures, or read a player inside another site's frame.
 - **Buying, signing in, sending and posting are yours to press.** The TV refuses those buttons when it recognizes them by their wording,
   and never reads or fills password and card boxes. A button with unusual wording could get past that, so watch the screen.

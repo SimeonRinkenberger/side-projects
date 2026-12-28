@@ -44,10 +44,13 @@ function usePages(said, results, tv, clicked) {
   }
   const page = results.at(-1).content;
   const number = l => +(page.match(new RegExp(`\\[(\\d+)\\] \\w+ ${l}`))?.[1] ?? 0);
+  if (page.includes('Still loading. Read')) return ['tool_use', [use('read_page', {})]];
+  if (page.includes('video still loading')) return ['tool_use', [use('read_page', {})]];
+  if (page.includes('video paused')) return ['tool_use', [use('click', { number: number('paused') || +page.match(/\[(\d+)\] video/)[1] })]];
   if (page.includes('theirs to press')) return ['end_turn', [text('It’s ready. Press Buy now with the remote.')]];
   if (page.includes('private box')) return ['tool_use', [use('click', { number: 5 })]];
   if (said.includes('next episode') && !clicked) return ['tool_use', [use('click', { number: number('Next episode') })]];
-  if (/video (playing|still loading)/.test(page) || page.includes('watching')) return ['end_turn', [text(`${page.match(/Title: (.*?) - /)[1]} is playing.`)]];
+  if (page.includes('video playing') || page.includes('watching')) return ['end_turn', [text(`${page.match(/Title: (.*?) - /)[1]} is playing.`)]];
   if (said.includes('shop')) {
     if (!page.includes('typed Ann')) return ['tool_use', [use('fill_box', { number: number('Name'), text: 'Ann' })]];
     if (!page.includes('chose')) return ['tool_use', [use('fill_box', { number: number('Size'), text: 'Large' })]];
@@ -90,8 +93,18 @@ function answer(b) {
 // A small watching site for the TV to open: a notice in the way, search results, a series, and an episode that opens without
 // loading a new page. Its front page is a shop with things that aren't Claude's to press.
 const html = (title, body) => `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>${title}</title><body style="font:20px sans-serif">${body}`;
-http.createServer((q, r) => {
-  const u = new URL(q.url, 'http://x');
+// Under /slow/ the same site is on a bad connection: its server takes its time (longer than one full wait, for the search), pages show
+// a spinner before what's on them, and the video has to load and then be started.
+http.createServer(async (q, r) => {
+  const u = new URL(q.url, 'http://x'), slow = u.pathname.startsWith('/slow/');
+  if (u.pathname === '/video') return; // never comes
+  if (slow) {
+    u.pathname = u.pathname.slice(5);
+    await new Promise(done => setTimeout(done, u.pathname === '/search' ? 18000 : 8000));
+  }
+  const late = (ms, body) => `<nav><a href="/">Home</a> <a href="/">Films</a></nav><div id=app><div class="animate-spin" style="width:40px;height:40px;border:4px solid #888"></div></div>
+    <script>const made = ${JSON.stringify(body).replaceAll('<', '\\x3c')};
+    setTimeout(() => app.replaceChildren(document.createRange().createContextualFragment(made)), ${ms});</script>`;
   const series = first => `<h1>Paradise</h1><button>Add to list</button><div id=list></div><script>
     list.innerHTML = [1, 2, 3].map(n => '<div role=button style="height:120px" onclick="go(' + n + ')">Episode ' + n + '</div>').join('');
     function go(n) {
@@ -103,13 +116,23 @@ http.createServer((q, r) => {
       document.querySelector('video').srcObject = c.captureStream(5);
     }
     ${first ? `go(${first})` : ''}</script>`;
-  const body = u.pathname === '/search' ? html('Search - Stand-in', `<div id=notice style="position:fixed;inset:0;background:#fffe;padding:80px">We value your privacy
+  let body = u.pathname === '/search' ? html('Search - Stand-in', `<div id=notice style="position:fixed;inset:0;background:#fffe;padding:80px">We value your privacy
       <button onclick="notice.remove()">Accept all</button> <button onclick="notice.remove()">Reject all</button></div>
       <a href="/series/7"><img alt="Paradise 2025 series" width=100 height=150></a> <a href="/series/8"><img alt="Death in Paradise 2011 series" width=100 height=150></a>`)
     : u.pathname.startsWith('/series/') ? html('Paradise - Stand-in', series())
     : u.pathname.startsWith('/watch/') ? html('Paradise - Stand-in', series(+u.pathname.split('/').pop()))
     : html('Shop', `<label>Name <input oninput="out.textContent='typed '+this.value"></label> <select aria-label=Size onchange="out.textContent+=', chose '+this.value"><option>Small<option>Large</select>
       <input type=password placeholder=Password value=secret-word> <input placeholder="Card number"> <button onclick="out.textContent='BOUGHT'">Buy now</button><p id=out>`);
+  if (slow && u.pathname === '/search') body = html('Search - Stand-in', late(4000, '<a href="/slow/series/7">Paradise 2025 series</a>'));
+  else if (slow) body = html('Paradise - Stand-in', late(3000, '<div role=button onclick="go()">Episode 2</div>') + `<script>
+    function go() {
+      history.pushState(0, '', '/slow/watch/tv/7/1/2');
+      document.title = 'Paradise episode 2 - Stand-in';
+      app.innerHTML = '<video muted preload=auto src="/video" width=600 height=300 onclick="this.play()"></video>';
+      const v = app.firstChild, c = document.createElement('canvas'), g = c.getContext('2d');
+      setInterval(() => g.fillRect(0, 0, 9, Math.random() * 9), 100);
+      setTimeout(() => { v.removeAttribute('src'); v.srcObject = c.captureStream(5); }, 6000);
+    }</script>`);
   r.writeHead(200, { 'content-type': 'text/html' });
   r.end(body);
 }).listen(18091, '127.0.0.1');

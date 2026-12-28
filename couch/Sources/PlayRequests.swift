@@ -22,8 +22,6 @@ final class PlayRequests: NSObject, UIApplicationDelegate, INPlayMediaIntentHand
         // Nothing named means "carry on": "Hey Siri, play on Couch."
         let words = Self.title(intent).map { "Play \($0)" } ?? "play"
         Task { @MainActor in
-            let app = UIApplication.shared, stay = app.beginBackgroundTask()
-            defer { app.endBackgroundTask(stay) }
             var answered = false
             func answer(_ code: INPlayMediaIntentResponseCode) {
                 guard !answered else { return }
