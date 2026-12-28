@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- Example sentences for Siri. App Store Connect emails a complaint (ITMS-90626) about every upload without them. -->
+<dict>
+	<key>IntentPhrases</key>
+	<array>
+		<dict>
+			<key>IntentName</key>
+			<string>INSendMessageIntent</string>
+			<key>IntentExamples</key>
+			<array>
+				<string>Ask Couch to turn on the TV and play the next episode</string>
+				<string>Couch message, put on something funny</string>
+			</array>
+		</dict>
+		<dict>
+			<key>IntentName</key>
+			<string>INPlayMediaIntent</string>
+			<key>IntentExamples</key>
+			<array>
+				<string>Play Arrival on Couch</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
