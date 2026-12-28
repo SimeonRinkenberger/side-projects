@@ -16,8 +16,8 @@ fi
 
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -o "$OUT/unsigned.apk" "$OUT/res.zip"
-javac -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d "$OUT/classes" $(find src -name '*.java') 2>&1 | grep -v "^warning: \[options\]" || true
-[ -n "$(find "$OUT/classes" -name '*.class')" ] || { echo "Compile failed"; exit 1; }
+javac -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d "$OUT/classes" $(find src -name '*.java') > "$OUT/javac.txt" 2>&1 || { cat "$OUT/javac.txt"; echo "Compile failed"; exit 1; }
+grep -v "^warning: \[options\]" "$OUT/javac.txt" || true
 "$BT/d8" --min-api 21 --lib "$JAR" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 (cd "$OUT/dex" && zip -q ../unsigned.apk classes.dex)
 "$BT/zipalign" -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"

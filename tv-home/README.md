@@ -70,7 +70,7 @@ On your phone (same Wi-Fi), open **http://192.168.40.5:8080**, then Share → **
 The address is also shown at the bottom of the TV's home screen. If the TV's IP ever changes, that line shows the new one.
 
 - **Remote:** D-pad (hold to repeat) or **Swipe** mode (swipe to move, tap = OK, hold = long-press OK), Back / Home / Menu,
-  volume, mute, channel, number pad, input, settings, info, power (off only), media keys.
+  volume, mute, channel, number pad, input, settings, info, power, media keys.
 - **Touchpad** (for the TV's browser; switches to it by itself when the browser opens): drag to move the pointer
   (faster flicks go farther), tap to click, two fingers to scroll (with momentum), or use the strip on the right edge.
   Hold, then drag, to grab sliders such as a video's progress bar. Address bar, back/forward/reload/start page/zoom, pointer speed.
@@ -92,15 +92,54 @@ How it works: the home app (kept running by the home screen guard) serves the pa
 other apps, so it starts a small helper as the TV's "shell" user through the TV's own network debugging (port 5555,
 which is already on). The helper only listens inside the TV. It restarts by itself after a reboot or app update.
 
-Limits: the phone **can't turn the TV on** (the TV drops off Wi-Fi in standby); it can turn it off. Anyone on your Wi-Fi
-can open the remote page, like most TV remote apps.
+Limits: anyone on your Wi-Fi can open the remote page, like most TV remote apps.
+
+## Version 5 (added Dec 27, 2026)
+
+Made for the [Couch](../couch/) voice app; the phone page gets the new parts too.
+
+- **Turn on from the phone.** Until now the TV dropped off Wi-Fi in standby, so nothing could reach it. The app now keeps the
+  processor and Wi-Fi awake with the screen off, which uses some standby power. The page's power button turns green
+  when the TV is off. Tested on the TV: it came back on after 8 minutes in standby. A whole night is still to be tried.
+- **Sleep timer**, up to 12 hours, with a warning a minute before. Turning the TV off and on cancels it.
+- **Search inside an app:** YouTube, Netflix and Prime Video open at the results. Others get Android's standard search, or just open.
+- **Play, pause and skip work on web video**, from the phone, the TV's own remote and by voice. Players inside another site's frame
+  get the usual shortcuts (space and arrows), so the odd one may ignore them.
+- **Any address opens.** The address boxes take whatever you type: no "https://", odd symbols, stray spaces, a typo in the "https",
+  a computer on your own network. If https doesn't work it tries http, and if there's no such site it searches instead.
+- The phone page fits shorter screens.
+
+Tested on the TV: turning off and on, the sleep timer (set and cancelled), search on YouTube, play, pause and skip.
+The address handling is tested in an emulator.
+
+## Version 6 (added Dec 27, 2026)
+
+- **Voice can use web pages.** For the Couch app, the browser can hand over a page as text with everything clickable numbered,
+  then click, fill in and scroll by number, waiting for slow pages to load first. It refuses buttons that buy, sign in, send or post when their wording says so, and never
+  shares or fills password and card boxes.
+- **It remembers the last 150 pages it stayed on**, so "play Paradise" goes back to the episode you left, and "the next episode"
+  knows which one that is. That list stays on the TV; Couch can only ask for pages matching a title, or the last three episodes.
+- **Other websites can't reach the remote.** A web page open on a phone or computer at home can no longer connect to it.
+
+Tested in an emulator. On the TV: opening an episode, waiting 20 seconds for it to load, reading it, and pressing Resume until it played.
+Limits: anyone on your Wi-Fi can use the remote, and that now includes reading the page that's open.
+
+### 6.1: the player's own bar goes away
+
+Web players hide their pause bar a few seconds after the mouse last moved. Here pages never see the mouse (see "no mouse-hover
+effects" below), so when a video started by itself, or Couch pressed play, the bar stayed up for the whole episode. The browser
+now gives a big video one small made-up mouse move a second after it starts or goes full screen, and the player hides its bar.
+It stays up while paused, and doesn't pop up after a loading hiccup. Videos inside a frame from another site aren't covered.
+
+On the TV since Dec 27, 2026: after Resume on the real site the bar was gone within ten seconds. Full screen was tested on the same site
+in Chrome on a Mac. Known gap: while the bar is hidden, Couch can't list the player's buttons (subtitles, full screen).
 
 ## Files
 
 - `Install Home Screen.command` — install/update the app, turn off the stock launcher, switch on the guard, check it.
 - `Undo Fix TV.command` — put everything back to factory: stock launcher and apps on, guard off, custom app removed, restart.
 - `Diagnose TV.command` — read-only; saves `diag.txt` for Claude to read if something misbehaves.
-- `Home.apk` — the built app (v4.0). `_archive/Home v3.apk` is the version before the phone remote.
+- `Home.apk` — the built app (v6.1). `_archive/Home v3.apk` is the version before the phone remote.
 - `Home source/` — the app's source code. Rebuild with `Home source/build.sh`.
   **Keep `home.keystore`**: the TV only accepts updates signed with the same key.
 - `disabled.txt` / `removed.txt` / `packages-before.txt` — what was turned off, for Undo.

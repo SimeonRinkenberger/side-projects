@@ -1,0 +1,85 @@
+name: Couch
+options:
+  bundleIdPrefix: com.simeon
+  deploymentTarget: { iOS: "26.0" }
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  Couch:
+    type: application
+    platform: iOS
+    sources: [Sources, Shared]
+    dependencies: [{ target: Talk }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.simeon.couch
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: $(SIRI_ENTITLEMENTS)
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Couch
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: { UIColorName: Night }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+        DefaultTVAddress: $(TV_ADDRESS)
+        DefaultSiteSearch: $(SITE_SEARCH)
+        SiriEntitlements: $(SIRI_ENTITLEMENTS)
+        NSMicrophoneUsageDescription: Couch listens while you hold the button, so you can talk to the TV.
+        NSSpeechRecognitionUsageDescription: Couch turns what you say into text to work out what the TV should do.
+        NSSiriUsageDescription: Siri passes on what you ask Couch to do.
+        INIntentsSupported: [INPlayMediaIntent]
+        INSupportedMediaCategories: [INMediaCategoryVideo, INMediaCategoryGeneral]
+        NSUserActivityTypes: [INSendMessageIntent] # when Siri has to open the app: see Talk/Handler.swift
+        UIBackgroundModes: [audio] # see Awake.swift
+        NSLocalNetworkUsageDescription: Couch controls the TV over your Wi-Fi.
+        # The TV's remote is plain http on the home network.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true, NSAllowsArbitraryLoadsInWebContent: true }
+        INAlternativeAppNames:
+          - { INAlternativeAppName: Couch Remote }
+          # Siri takes three at most, so the site you watch on gets two: its name, and how Siri writes it down when you say it.
+          - { INAlternativeAppName: $(SITE_NAME) }
+          - { INAlternativeAppName: $(SITE_HEARD_AS) }
+  # Takes "ask Couch to…" from Siri, word for word.
+  Talk:
+    type: app-extension
+    platform: iOS
+    sources: [Talk, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.simeon.couch.talk
+        CODE_SIGN_ENTITLEMENTS: $(TALK_ENTITLEMENTS)
+    info:
+      path: Talk/Info.plist
+      properties:
+        CFBundleDisplayName: Couch
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.intents-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Handler
+          NSExtensionAttributes: { IntentsSupported: [INSendMessageIntent], IntentsRestrictedWhileLocked: [] }
+  CouchTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: Couch }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.simeon.couch.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Couch:
+    build: { targets: { Couch: all, CouchTests: [test] } }
+    test: { targets: [CouchTests] }

@@ -16,6 +16,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -36,6 +37,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -124,6 +126,22 @@ public class BrowserActivity extends Activity {
         + "s.textContent='ins.adsbygoogle,.adsbygoogle,[id^=\"google_ads_iframe\"],[id^=\"div-gpt-ad\"],"
         + "iframe[src*=\"doubleclick.net\"],iframe[src*=\"googlesyndication.com\"],iframe[src*=\"amazon-adsystem.com\"]"
         + "{display:none!important}';(document.head||document.documentElement).appendChild(s);})()";
+
+    /**
+     * Players put their bar away a few seconds after the mouse last moved. Here a page never sees the mouse, so when a video starts
+     * by itself, or Couch presses play, the bar would stay up for good. So each start gets one small move of a made-up mouse.
+     */
+    private static final String HIDE_PLAYER_BAR = "(function(){if(window.__couchBar)return;window.__couchBar=1;var due=new WeakSet();"
+        + "function move(v){if(v.tagName!='VIDEO'||v.paused||v.offsetWidth<innerWidth/2)return;var r=v.getBoundingClientRect();"
+        + "[0,9].forEach(function(d){var x=r.left+r.width/2+d,y=r.top+r.height/2+d,e=document.elementFromPoint(x,y)||v,"
+        + "o={bubbles:true,cancelable:true,composed:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,pointerType:'mouse'};"
+        + "e.dispatchEvent(new PointerEvent('pointermove',o));e.dispatchEvent(new MouseEvent('mousemove',o))})}"
+        + "function soon(v){setTimeout(function(){move(v)},1000)}"
+        + "function all(){[].forEach.call(document.querySelectorAll('video'),soon)}"
+        // Only after a start: "playing" also comes after every hiccup, and the bar shouldn't pop up for those.
+        + "document.addEventListener('play',function(e){due.add(e.target)},true);"
+        + "document.addEventListener('playing',function(e){if(due.delete(e.target))soon(e.target)},true);"
+        + "document.addEventListener('fullscreenchange',all);document.addEventListener('webkitfullscreenchange',all);all()})()";
 
     int dp(float v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
@@ -315,9 +333,21 @@ public class BrowserActivity extends Activity {
                 return null;
             }
 
+            @Override public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError e) {
+                if (req.isForMainFrame()) tryAnother(e.getErrorCode());
+            }
+
+            @Override public void onPageCommitVisible(WebView v, String url) {
+                guess = null;
+                arriving = false;
+                v.evaluateJavascript(HIDE_PLAYER_BAR, null);
+            }
+
             @Override public void onPageStarted(WebView v, String url, Bitmap favicon) {
+                arriving = true;
                 blockedCount.set(0);
                 shield.post(showBlocked);
+                pausedInFrame = false;
                 showAddress(url);
                 pageUrl = shown(url);
                 pageTitle = "";
@@ -326,12 +356,14 @@ public class BrowserActivity extends Activity {
             }
 
             @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
+                noteVisit(url);
                 showAddress(url);
                 pageUrl = shown(url);
                 RemoteServer.changed();
             }
 
             @Override public void onPageFinished(WebView v, String url) {
+                arriving = false;
                 showAddress(url);
                 pageUrl = shown(url);
                 pageTitle = pageUrl.isEmpty() ? "Start page" : v.getTitle() == null ? "" : v.getTitle();
@@ -339,12 +371,14 @@ public class BrowserActivity extends Activity {
                 if (url != null && url.startsWith("http")) {
                     remember(url, v.getTitle());
                     v.evaluateJavascript(HIDE_AD_SLOTS, null);
+                    v.evaluateJavascript(HIDE_PLAYER_BAR, null);
                 }
             }
         });
 
         web.setWebChromeClient(chrome = new WebChromeClient() {
             @Override public void onProgressChanged(WebView v, int p) {
+                loaded = p;
                 progress.setScaleX(p / 100f);
                 progress.setVisibility(p >= 100 ? View.INVISIBLE : View.VISIBLE);
             }
@@ -456,8 +490,67 @@ public class BrowserActivity extends Activity {
             case KeyEvent.KEYCODE_BACK:
                 if (!down) back();
                 return true;
+
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_STOP:
+                if (down && e.getRepeatCount() == 0) media(code);
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                if (down && e.getRepeatCount() % 5 == 0) media(code); // held: a step about three times a second
+                return true;
         }
         return super.dispatchKeyEvent(e);
+    }
+
+    // ---- Playback: web pages don't get the remote's play and pause keys, so these act on the page's video ----
+
+    /**
+     * Acts on the page's main player. Players inside another site's frame are out of its reach, so there it moves the
+     * keyboard to the biggest frame and answers "frame".
+     */
+    private static final String MEDIA = "(function(act){var all=[],frames=[];"
+        + "(function look(d){[].push.apply(all,d.querySelectorAll('video,audio'));"
+        + "[].forEach.call(d.querySelectorAll('iframe'),function(f){try{look(f.contentDocument)}catch(e){frames.push(f)}})})(document);"
+        + "function area(m){return m.offsetWidth*m.offsetHeight}"
+        + "function big(a,b){return area(b)-area(a)}"
+        + "all=all.filter(function(m){return m.currentSrc&&!(m.muted&&frames.length)});" // a muted preview isn't what they're watching
+        + "var m=all.sort(function(a,b){return a.paused-b.paused||big(a,b)})[0];"
+        + "if(!m){var f=frames.sort(big)[0];if(!f)return 'none';"
+        + "if(document.activeElement.tagName!='IFRAME')f.focus();return 'frame'}"
+        + "if(act=='toggle')act=m.paused?'play':'pause';"
+        + "if(act=='play')m.play();else if(act=='pause')m.pause();else m.currentTime+=act;return 'done'})";
+
+    private void media(final int code) {
+        final String act;
+        switch (code) {
+            case KeyEvent.KEYCODE_MEDIA_PLAY: act = "'play'"; break;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: act = "'toggle'"; break;
+            case KeyEvent.KEYCODE_MEDIA_REWIND: act = "-10"; break;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: act = "10"; break;
+            default: act = "'pause'";
+        }
+        web.evaluateJavascript(MEDIA + "(" + act + ")", new android.webkit.ValueCallback<String>() {
+            @Override public void onReceiveValue(String found) {
+                if ("\"frame\"".equals(found)) mediaInFrame(code);
+            }
+        });
+    }
+
+    /** Set after pausing a player in a frame. The sound can't tell: its channel stays open for a while after a pause. */
+    private boolean pausedInFrame;
+
+    /** Presses the shortcuts nearly every web player shares: space to play or pause, arrows to skip. */
+    private void mediaInFrame(int code) {
+        if (code == KeyEvent.KEYCODE_MEDIA_REWIND) { typeKey(KeyEvent.KEYCODE_DPAD_LEFT); return; }
+        if (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) { typeKey(KeyEvent.KEYCODE_DPAD_RIGHT); return; }
+        boolean playing = !pausedInFrame && ((AudioManager) getSystemService(Context.AUDIO_SERVICE)).isMusicActive();
+        boolean play = code == KeyEvent.KEYCODE_MEDIA_PLAY || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && !playing;
+        if (play == playing) return;
+        typeKey(KeyEvent.KEYCODE_SPACE);
+        pausedInFrame = !play;
     }
 
     private void countBlocked() {
@@ -542,6 +635,7 @@ public class BrowserActivity extends Activity {
     }
 
     private void click() {
+        pausedInFrame = false; // may have pressed play on the page itself
         sendMouse(MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_FINGER, InputDevice.SOURCE_TOUCHSCREEN);
         handler.postDelayed(new Runnable() {
             @Override public void run() {
@@ -712,6 +806,165 @@ public class BrowserActivity extends Activity {
         });
     }
 
+    // ---- Reading and using the page for the voice app (RemoteServer calls these on a thread of their own, which may wait) ----
+
+    /** A new page is on its way, so what's in the web view is still the old one. */
+    private volatile boolean arriving;
+    /** How much of the page is in, in percent. It drops as soon as a link is followed, well before the next page shows. */
+    private volatile int loaded = 100;
+    /** A page that was still loading after a full wait, so it isn't given another one that long. */
+    private String slow;
+    private static String pageScript;
+
+    /**
+     * Does one thing on the page, waits for it to settle, and answers with the page as text (JSON), its controls numbered.
+     * Or with one word when it couldn't: "gone", "theirs" (a button the person has to press themselves), "private", "notbox", "nochoice".
+     */
+    String page(String act, int n, String text, boolean enter) throws Exception {
+        if (!act.equals("look")) waitForPage(6000);
+        if (arriving && !act.equals("look")) return "{\"loading\":true}"; // its numbers belong to the page that's leaving
+        if (act.equals("click")) {
+            if (!"ok".equals(onPage("show", n, ""))) return "gone";
+            Thread.sleep(250);
+            final org.json.JSONObject at = new org.json.JSONObject(onPage("point", n, ""));
+            if (at.getBoolean("theirs")) return "theirs";
+            final boolean hit = at.getBoolean("hit");
+            final float x = (float) at.getDouble("x"), y = (float) at.getDouble("y");
+            handler.post(new Runnable() {
+                @Override public void run() {
+                    if (fullscreen != null) chrome.onHideCustomView();
+                    if (address.isFocused()) leaveAddress();
+                    @SuppressWarnings("deprecation") float scale = web.getScale();
+                    px = web.getLeft() + x * scale;
+                    py = web.getTop() + y * scale;
+                    movePointer(0, 0);
+                    showPointer();
+                    if (hit) { click(); checkEditing(); }
+                }
+            });
+            if (!hit) onPage("press", n, "");
+            Thread.sleep(700);
+        } else if (act.equals("fill")) {
+            String done = onPage(enter ? "fillenter" : "fill", n, text);
+            if (!"ok".equals(done)) return done.isEmpty() ? "gone" : done;
+            if (enter) {
+                handler.post(new Runnable() {
+                    @Override public void run() { typeKey(KeyEvent.KEYCODE_ENTER); }
+                });
+            }
+            Thread.sleep(enter ? 800 : 300);
+        } else if (act.equals("scroll")) {
+            onPage("scroll", n, "");
+            Thread.sleep(400);
+        }
+        boolean ready = waitForPage(15000);
+        if (arriving) return "{\"loading\":true}"; // the web view still has the page before it
+        String page = onPage("look", 0, "");
+        if (page.isEmpty()) return "failed";
+        return ready ? page : new JSONObject(page).put("loading", true).toString();
+    }
+
+    /**
+     * Waits until the page is there and nothing on it has changed for a moment. A page that's plainly still loading (the next one
+     * hasn't arrived, it's blank, or it shows a spinner) gets up to `most` ms; one that only keeps changing gets six seconds.
+     * False when it's still loading after that.
+     */
+    private boolean waitForPage(long most) throws Exception {
+        String before = "";
+        long start = SystemClock.uptimeMillis(), busyAt = start;
+        while (true) {
+            String now = onPage("pulse", 0, "");
+            // A finished page that starts loading again is on its way to the next one.
+            boolean busy = arriving || now.isEmpty() || now.startsWith("busy") || now.startsWith("complete") && loaded < 100;
+            if (!busy && now.startsWith("complete") && now.equals(before)) return true;
+            long at = SystemClock.uptimeMillis();
+            if (busy) busyAt = at;
+            else if (at - busyAt > 6000) return true;
+            String url = String.valueOf(pageUrl);
+            if (busy && at - start > (!arriving && url.equals(slow) ? Math.min(most, 5000) : most)) {
+                if (!arriving && most > 6000) slow = url;
+                if (loaded >= 100) arriving = false; // it was never a page: a download, say
+                return false;
+            }
+            before = busy ? "" : now;
+            Thread.sleep(300);
+        }
+    }
+
+    private String onPage(String act, int n, String text) throws Exception {
+        if (pageScript == null) {
+            try (java.io.InputStream in = getResources().openRawResource(getResources().getIdentifier("page", "raw", getPackageName()))) {
+                pageScript = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next();
+            }
+        }
+        final String js = pageScript + "(" + JSONObject.quote(act) + "," + n + "," + JSONObject.quote(text) + ")";
+        final java.util.concurrent.ArrayBlockingQueue<String> answer = new java.util.concurrent.ArrayBlockingQueue<>(1);
+        handler.post(new Runnable() {
+            @Override public void run() {
+                web.evaluateJavascript(js, new android.webkit.ValueCallback<String>() {
+                    @Override public void onReceiveValue(String v) { answer.offer(v == null ? "null" : v); }
+                });
+            }
+        });
+        String v = answer.poll(act.equals("pulse") ? 3 : 8, java.util.concurrent.TimeUnit.SECONDS);
+        Object o = v == null ? null : new org.json.JSONTokener(v).nextValue();
+        return o instanceof String ? (String) o : "";
+    }
+
+    /** The pages stayed on lately, newest first, so a show can carry on at the episode it was left on. */
+    private void noteVisit(final String url) {
+        if (url == null || !url.startsWith("http")) return;
+        // A few seconds on, the page has its title, and the ones only passed through are gone.
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!url.equals(web.getUrl())) return;
+                String title = web.getTitle();
+                List<String> keep = new ArrayList<>();
+                keep.add(url + "\t" + (title == null ? "" : title.replaceAll("\\s+", " ")));
+                for (String line : prefs.getString("visited", "").split("\n")) {
+                    if (!line.isEmpty() && !line.startsWith(url + "\t") && keep.size() < MAX_VISITED) keep.add(line);
+                }
+                prefs.edit().putString("visited", android.text.TextUtils.join("\n", keep)).apply();
+            }
+        }, 4000);
+    }
+
+    private static final int MAX_VISITED = 150;
+    private static final String COMMON = " the and for with from that this play watch put open turn show movie film find search season episode next last second first page site click your tv ";
+
+    private static final java.util.regex.Pattern CARRY_ON = java.util.regex.Pattern.compile("(?i)\\b(episode|carry on|continue|left off|keep watching)\\b");
+    private static final java.util.regex.Pattern EPISODE = java.util.regex.Pattern.compile("(?i)\\bs\\d+\\W{0,3}e\\d+|\\bepisode\\b|/watch/|/episode");
+
+    /** Up to three pages stayed on before whose title has the words asked for, best match first, then newest. "The next episode" gets the last episode. JSON. */
+    static String visitedBefore(android.content.Context c, String words) {
+        java.util.Set<String> want = new java.util.HashSet<>(words(words));
+        final java.util.Map<String, Integer> score = new java.util.LinkedHashMap<>();
+        for (String line : c.getSharedPreferences("browser", MODE_PRIVATE).getString("visited", "").split("\n")) {
+            String[] p = line.split("\t");
+            if (p.length < 2) continue;
+            if (want.isEmpty() && score.isEmpty() && CARRY_ON.matcher(words).find() && EPISODE.matcher(p[1] + " " + p[0]).find()) score.put(line, 1);
+            java.util.Set<String> has = new java.util.HashSet<>(words(p[1]));
+            has.retainAll(want);
+            if (!has.isEmpty()) score.put(line, has.size());
+        }
+        List<String> best = new ArrayList<>(score.keySet());
+        java.util.Collections.sort(best, new java.util.Comparator<String>() { // keeps newest first among equals
+            @Override public int compare(String a, String b) { return score.get(b) - score.get(a); }
+        });
+        org.json.JSONArray out = new org.json.JSONArray();
+        for (String line : best.subList(0, Math.min(3, best.size()))) {
+            String[] p = line.split("\t");
+            out.put(new org.json.JSONArray().put(p[0]).put(p[1]));
+        }
+        return out.toString();
+    }
+
+    private static List<String> words(String s) {
+        List<String> out = new ArrayList<>();
+        for (String w : s.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+")) if (w.length() > 2 && !COMMON.contains(" " + w + " ")) out.add(w);
+        return out;
+    }
+
     void remoteEnter() {
         handler.post(new Runnable() {
             @Override public void run() {
@@ -814,11 +1067,30 @@ public class BrowserActivity extends Activity {
 
     private void go(String text) {
         String t = text.trim();
+        guess = null;
         if (t.isEmpty()) showStart();
-        else if (t.matches("(?i)^[a-z][a-z0-9+.-]*://.*")) web.loadUrl(t);
-        else if (!t.contains(" ") && (t.contains(".") || t.startsWith("localhost"))) web.loadUrl("https://" + t);
-        else web.loadUrl(SEARCH + Uri.encode(t));
+        else {
+            arriving = true;
+            String url = WebAddress.from(t);
+            if (url != null && !t.contains("://")) { guess = url; typed = t; }
+            web.loadUrl(url != null ? url : SEARCH + Uri.encode(t));
+        }
         leaveAddress();
+    }
+
+    // An address typed without "https://" is partly a guess, so when it doesn't open there's something else to try.
+    private String guess, typed;
+
+    /** The site may not do https, or there may be no such site and it was meant as a search. */
+    private void tryAnother(int error) {
+        final String next;
+        if (guess == null) return;
+        if (error == WebViewClient.ERROR_HOST_LOOKUP) { next = SEARCH + Uri.encode(typed); guess = null; }
+        else if (guess.startsWith("https://")) next = guess = "http://" + guess.substring(8);
+        else return;
+        handler.post(new Runnable() {
+            @Override public void run() { web.loadUrl(next); }
+        });
     }
 
     // ---- Start page ----
