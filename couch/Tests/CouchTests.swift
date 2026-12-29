@@ -115,6 +115,11 @@ final class CouchTests: XCTestCase {
         XCTAssertEqual(Titles.merge([], with: (0..<500).map { "Film \($0)" }).count, Titles.most)
         XCTAssertLessThanOrEqual(Titles.all.count, Titles.most)
         XCTAssertEqual(Titles.all.first, "the next episode")
+        XCTAssertLessThanOrEqual(Titles.shows.count, Titles.mostShows)
+        XCTAssertTrue(Titles.shows.contains("Paradise") && Titles.all.contains("Paradise"))
+        XCTAssertEqual(Quick.show(in: "Play the next episode of Paradise"), "Paradise")
+        XCTAssertEqual(Quick.show(in: "turn the TV on and play the next episode of The Bear on YouTube."), "The Bear")
+        XCTAssertNil(Quick.show(in: "Play Paradise"))
     }
 
     /// What Siri's add-on leaves is done once, and not at all once it's old.
@@ -140,7 +145,7 @@ final class CouchTests: XCTestCase {
 
     /// Apple allows an app about 1,000 phrases. Past that Siri quietly drops some.
     func testPhrasesFit() {
-        let buttons = QuickButton.allCases.count, named = Titles.most * 4 + buttons * 4 + SleepTime.allCases.count * 4
+        let buttons = QuickButton.allCases.count, named = Titles.most * 4 + Titles.mostShows * 6 + buttons * 4 + SleepTime.allCases.count * 4
         XCTAssertLessThan(named + 40 + 12 * 5, 1000) // the fixed phrases, and a dozen TV apps
         for b in QuickButton.allCases { XCTAssertNotNil(QuickButton.caseDisplayRepresentations[b], b.rawValue) }
     }

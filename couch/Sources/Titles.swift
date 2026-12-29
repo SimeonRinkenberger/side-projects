@@ -4,15 +4,18 @@ import Foundation
 /// gives it what's popular now, from Apple's public charts, and whatever you've asked for before.
 enum Titles {
     /// Apple allows an app about 1,000 phrases in all. This many titles, in each way of asking, leaves room for the rest.
-    static let most = 170, mostOwn = 60
+    static let most = 100, mostShows = 60, mostOwn = 40
 
     static var all: [String] {
         // The first isn't a title, but it's said in the same place: "ask Couch to turn on the TV and play the next episode".
-        merge(["the next episode"] + asked, with: popular.prefix(120) + known)
+        merge(["the next episode"] + asked, with: Array(knownShows.prefix(10)) + popular + knownShows + knownFilms)
     }
 
+    /// For "the next episode of…". Whatever you've asked for is in here too, films as well: Couch can't tell which is which.
+    static var shows: [String] { merge(asked, with: Array(knownShows.prefix(10)) + popularShows + knownShows, most: mostShows) }
+
     /// Yours first. The charts' spelling wins: "the bear" is "The Bear".
-    static func merge(_ own: [String], with charts: some Sequence<String>) -> [String] {
+    static func merge(_ own: [String], with charts: some Sequence<String>, most: Int = most) -> [String] {
         let spelled = Dictionary(charts.map { ($0.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
         var seen = Set<String>()
         return Array((own.map { spelled[$0.lowercased()] ?? $0 } + charts).filter { seen.insert($0.lowercased()).inserted }.prefix(most))
@@ -22,19 +25,21 @@ enum Titles {
     static func remember(_ title: String) {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (2...40).contains(t.count), t.split(separator: " ").count <= 6 else { return }
-        let before = all
+        let before = Set(all + shows)
         asked = Array(([t] + asked.filter { $0.lowercased() != t.lowercased() }).prefix(mostOwn))
-        if Set(before) != Set(all) { CouchShortcuts.updateAppShortcutParameters() }
+        if before != Set(all + shows) { CouchShortcuts.updateAppShortcutParameters() }
     }
 
     /// Every few days. Without the charts, the last ones do.
     static func refresh() async {
-        guard Date().timeIntervalSince(UserDefaults.standard.object(forKey: "titlesFrom") as? Date ?? .distantPast) > 3 * 24 * 3600 else { return }
+        let last = UserDefaults.standard.object(forKey: "titlesFrom") as? Date ?? .distantPast
+        guard popularShows.isEmpty || Date().timeIntervalSince(last) > 3 * 24 * 3600 else { return }
         async let shows = chart("toptvseasons"), films = chart("topmovies")
         let (s, f) = await (shows, films)
         guard !s.isEmpty, !f.isEmpty else { return }
         // Turn about, so the cut at `most` takes from both.
         popular = (0..<max(s.count, f.count)).flatMap { i in [s, f].compactMap { i < $0.count ? $0[i] : nil } }
+        popularShows = s
         UserDefaults.standard.set(Date(), forKey: "titlesFrom")
         CouchShortcuts.updateAppShortcutParameters()
     }
@@ -70,12 +75,18 @@ enum Titles {
         get { UserDefaults.standard.stringArray(forKey: "titlesPopular") ?? [] }
         set { UserDefaults.standard.set(newValue, forKey: "titlesPopular") }
     }
+    private static var popularShows: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "titlesPopularShows") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "titlesPopularShows") }
+    }
 
     /// The charts miss much of what only streams.
-    private static let known = [
+    private static let knownShows = [
         "Paradise", "Severance", "The Bear", "Silo", "The Last of Us", "Slow Horses", "Shrinking", "Ted Lasso", "The White Lotus", "Andor",
         "The Pitt", "Fallout", "Stranger Things", "The Office", "Friends", "Parks and Recreation", "Breaking Bad", "Better Call Saul",
-        "Game of Thrones", "House of the Dragon", "Succession", "Bluey", "Arrival", "Interstellar", "Inception", "Dune", "The Martian",
-        "Oppenheimer", "Top Gun Maverick", "The Dark Knight", "Knives Out", "Project Hail Mary",
+        "Game of Thrones", "House of the Dragon", "Succession", "Bluey",
+    ]
+    private static let knownFilms = [
+        "Arrival", "Interstellar", "Inception", "Dune", "The Martian", "Oppenheimer", "Top Gun Maverick", "The Dark Knight", "Knives Out", "Project Hail Mary",
     ]
 }
