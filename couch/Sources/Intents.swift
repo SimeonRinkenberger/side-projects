@@ -193,6 +193,37 @@ struct PlayOnCouch: AppIntent {
     }
 }
 
+/// The same, for shows only: "the next episode of…" once for every film would use up Apple's limit.
+struct WatchShow: AppEntity {
+    let id: String
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Show"
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(id)") }
+    static let defaultQuery = ShowLookup()
+
+    struct ShowLookup: EntityStringQuery {
+        func entities(for ids: [String]) async throws -> [WatchShow] { ids.map(WatchShow.init) }
+        func entities(matching said: String) async throws -> [WatchShow] { [WatchShow(id: said)] }
+        func suggestedEntities() async throws -> [WatchShow] { Titles.shows.map(WatchShow.init) }
+    }
+}
+
+/// "Hey Siri, ask Couch to play the next episode of Paradise." Without this Siri takes it for "play Paradise" and drops the rest.
+struct NextOnCouch: AppIntent {
+    static let title: LocalizedStringResource = "Play a show's next episode"
+    static let supportedModes: IntentModes = .background
+
+    @Parameter(title: "Show", requestValueDialog: "Of which show?")
+    var show: WatchShow
+
+    static var parameterSummary: some ParameterSummary { Summary("Play the next episode of \(\.$show) on the TV") }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        .result(dialog: "\(await AskCouch.answer("Play the next episode of \(show.id)").text)")
+    }
+}
+
 /// "Hey Siri, turn off Couch in 45 minutes."
 enum SleepTime: String, AppEnum {
     case m15, m30, m45, m60, m90, m120, never
@@ -285,6 +316,14 @@ struct CouchShortcuts: AppShortcutsProvider {
             "Set a \(\.$time) sleep timer on \(.applicationName)",
             "Set a sleep timer on \(.applicationName)",
         ], shortTitle: "Sleep timer", systemImageName: "moon.zzz.fill")
+        AppShortcut(intent: NextOnCouch(), phrases: [
+            "Ask \(.applicationName) to play the next episode of \(\.$show)",
+            "Ask \(.applicationName) to turn on the TV and play the next episode of \(\.$show)",
+            "Ask \(.applicationName) to turn my TV on and play the next episode of \(\.$show)",
+            "Tell \(.applicationName) to play the next episode of \(\.$show)",
+            "Ask \(.applicationName) to pull up the next episode of \(\.$show)",
+            "Ask \(.applicationName) to turn the TV on and play the next episode of \(\.$show)",
+        ], shortTitle: "Next episode", systemImageName: "forward.end.fill")
         // Last: past Apple's limit Siri drops whatever comes at the end, and a missing title does the least harm.
         AppShortcut(intent: PlayOnCouch(), phrases: [
             // Each of these counts once for every title: see Titles.most. None ends in "on Couch", because

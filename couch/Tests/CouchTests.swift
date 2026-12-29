@@ -115,6 +115,11 @@ final class CouchTests: XCTestCase {
         XCTAssertEqual(Titles.merge([], with: (0..<500).map { "Film \($0)" }).count, Titles.most)
         XCTAssertLessThanOrEqual(Titles.all.count, Titles.most)
         XCTAssertEqual(Titles.all.first, "the next episode")
+        XCTAssertLessThanOrEqual(Titles.shows.count, Titles.mostShows)
+        XCTAssertTrue(Titles.shows.contains("Paradise") && Titles.all.contains("Paradise"))
+        XCTAssertEqual(Quick.show(in: "Play the next episode of Paradise"), "Paradise")
+        XCTAssertEqual(Quick.show(in: "turn the TV on and play the next episode of The Bear on YouTube."), "The Bear")
+        XCTAssertNil(Quick.show(in: "Play Paradise"))
     }
 
     /// What Siri's add-on leaves is done once, and not at all once it's old.
@@ -140,8 +145,21 @@ final class CouchTests: XCTestCase {
 
     /// Apple allows an app about 1,000 phrases. Past that Siri quietly drops some.
     func testPhrasesFit() {
-        let buttons = QuickButton.allCases.count, named = Titles.most * 4 + buttons * 4 + SleepTime.allCases.count * 4
+        let buttons = QuickButton.allCases.count, named = Titles.most * 4 + Titles.mostShows * 6 + buttons * 4 + SleepTime.allCases.count * 4
         XCTAssertLessThan(named + 40 + 12 * 5, 1000) // the fixed phrases, and a dozen TV apps
         for b in QuickButton.allCases { XCTAssertNotNil(QuickButton.caseDisplayRepresentations[b], b.rawValue) }
+    }
+
+    /// A shared key has to survive the code, and nothing else may pass for one.
+    func testSharedKey() throws {
+        let key = "sk-ant-api03-" + String(repeating: "aB3_-", count: 19) + "AA"
+        XCTAssertEqual(KeyCode.key(from: try XCTUnwrap(URL(string: KeyCode.link(for: key)))), key)
+        let image = try XCTUnwrap(KeyCode.image(for: key)?.cgImage)
+        let codes = CIDetector(ofType: CIDetectorTypeQRCode, context: nil)?.features(in: CIImage(cgImage: image)) as? [CIQRCodeFeature]
+        XCTAssertEqual(codes?.first?.messageString, KeyCode.link(for: key))
+        for bad in ["com.simeon.couch://key", "com.simeon.couch://key#hello", "com.simeon.couch://other#\(key)", "https://key/#\(key)",
+                    "com.simeon.couch://key#sk-ant-a%20b", "com.simeon.couch://key#sk-ant-" + String(repeating: "a", count: 400)] {
+            XCTAssertNil(KeyCode.key(from: try XCTUnwrap(URL(string: bad))), bad)
+        }
     }
 }

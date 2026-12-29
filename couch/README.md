@@ -22,8 +22,8 @@ It needs the TV's Home app, version 6 or later (5 does everything except web pag
 **With Siri, anything in one breath:** "Hey Siri, ask Couch to put on something funny and turn off in an hour". Siri treats
 "ask Couch to…" as a message to someone called Couch, so Couch takes messages. Three things to know:
 
-- Siri may ask whether to use Couch or Messages. Pick Couch. To skip the question, start with "**Couch message**" instead:
-  "Hey Siri, Couch message, put on something funny".
+- Start with "**Couch message**" for the best odds: "Hey Siri, Couch message, put on something funny". After "ask Couch to…"
+  Siri may ask whether to use Couch or Messages (pick Couch), or not understand at all: Apple's servers decide that, not Couch.
 - Siri then shows the words and asks whether to send them. Couch has already started by then, so you can ignore it.
 - Don't add a contact called Couch. Siri would send everything to that contact in Messages.
 
@@ -32,14 +32,17 @@ This needs Apple's permission (step 2 below).
 **With Siri, without the message:** Siri also lets an app give it sentences and names beforehand. These skip both questions:
 
 - "Ask Couch to play Paradise", "ask Couch to play the next episode". They turn the TV on by themselves.
-- "Ask Couch to turn on the TV and play Paradise", also "turn my TV on". Not "turn the TV on": Siri goes looking for a speaker.
+- "Ask Couch to play the next episode of Paradise", also "pull up the next episode of"
+- "Ask Couch to turn on the TV and play Paradise", or "…and play the next episode of Paradise". "Turn my TV on" works too.
+  "Turn the TV on" often doesn't: Siri may search for the title itself, or look for a speaker.
 - "Turn on Couch", "turn off Couch", "turn off Couch in 45 minutes" (15, 30, 45, 60, 90 or 120)
 - "Pause on Couch" or "ask Couch to pause", also resume, mute, volume up, volume down, go home, go back
 - "Ask Couch to skip the intro", also start over, skip ahead, rewind, play the previous episode, make it full screen,
   turn on subtitles, turn off subtitles
 - "Open YouTube on Couch", or any app on the TV, once Couch has been opened and seen the TV
 
-Siri knows about 170 titles: the ones you've asked Couch for before, then what's popular on Apple's charts, refreshed every few days.
+Siri knows about 100 titles, and 60 shows for "the next episode of": the ones you've asked Couch for before, then what's popular on
+Apple's charts, refreshed every few days. If Siri doesn't know a show, ask for it once in the app, and it will from then on.
 For any other title, add Apple's permission (step 2 below): then "play Blade Runner on Example" works too, with the name of the
 site you watch on from `Local.xcconfig`. Siri may ask which app the first times: pick Couch.
 
@@ -53,7 +56,7 @@ Couch opens already listening, and starts when you stop talking.
 If a job takes longer, it says "Still working on it" and Couch carries on, for up to four minutes, even with the phone locked.
 iOS would normally stop it after 30 seconds, so while it works it plays silence, which lets an app keep going.
 
-The first time, Siri asks whether to turn on Couch shortcuts. Say yes.
+The first time, Siri lists what Couch can do and asks whether to turn on Couch shortcuts. Tap **Turn On**. Until then every sentence gets that list.
 
 **In the app:** hold the orange button and talk, or tap it once and stop talking when you're done. It shows what it heard;
 tap that to fix it. The rest of the screen is the TV's own remote.
@@ -71,7 +74,13 @@ if you've set a site to watch on: it opens that site's search.
 3. Open Couch, paste a key from the [Claude Console](https://platform.claude.com/keys/api-keys), and tap **Check the TV and key**.
 4. Allow the local network, microphone and speech recognition when it asks. Do this before trying Siri.
 
-**A second phone** is the same from step 2. Give each phone its own key, so you can turn one off without the other.
+**With TestFlight:** Couch can also go to phones that never meet this Mac. Archive it (`xcodebuild archive`), then upload with
+`xcodebuild -exportArchive` and the `app-store-connect` method, for internal testers only. It needs an app record in App Store
+Connect, and each build works for 90 days. Raise `CURRENT_PROJECT_VERSION` in `project.yml` for every upload.
+
+**A second phone** is the same from step 2. To use the same Claude key there, open Couch's settings on the phone that has it,
+tap **Share with another phone**, and scan the code with the other phone's Camera. Both then count on one bill, and turning the key off
+stops both; give each phone its own key if you don't want that.
 Both can be connected at once. The app stops opening when the developer profile runs out (a year at most); install it again.
 
 By estimate a request costs under a cent, a job on a web page one or two, plus one cent for each web search. Set a monthly spend limit in the Console if you
@@ -93,7 +102,8 @@ pay for usage. To spend less, change the model in `Sources/Settings.swift`.
   and never reads or fills password and card boxes. A button with unusual wording could get past that, so watch the screen.
 - The TV remembers the last 150 pages it stayed on, so a show carries on at the episode you left. Claude is only told about pages
   whose title matches what you just said.
-- The key stays in the phone's Keychain. It never goes to the TV, where anyone on the Wi-Fi could use it.
+- The key stays in the phone's Keychain, unless you share it with another phone: Couch then checks it's you and shows it as a code,
+  and the other phone asks before it saves it. It never goes to the TV, where anyone on the Wi-Fi could use it.
 - Text from web pages on the TV is passed to Claude as information, never as instructions.
 
 ## Tests

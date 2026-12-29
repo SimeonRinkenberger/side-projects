@@ -132,14 +132,22 @@ now gives a big video one small made-up mouse move a second after it starts or g
 It stays up while paused, and doesn't pop up after a loading hiccup. Videos inside a frame from another site aren't covered.
 
 On the TV since Dec 27, 2026: after Resume on the real site the bar was gone within ten seconds. Full screen was tested on the same site
-in Chrome on a Mac. Known gap: while the bar is hidden, Couch can't list the player's buttons (subtitles, full screen).
+in Chrome on a Mac.
+
+### 6.2: buttons on a hidden bar
+
+A hidden bar isn't on the page at all, so Couch couldn't find the subtitles or full screen button. Now, before it reads the page or
+presses something, the TV brings the bar back the same way and keeps it for about ten seconds. If it left again in the meantime,
+the button is found by its name.
+
+Tested on the real site in Chrome on a Mac: subtitles turned on, and full screen after a 13-second pause. **Not on the TV yet.**
 
 ## Files
 
 - `Install Home Screen.command` — install/update the app, turn off the stock launcher, switch on the guard, check it.
 - `Undo Fix TV.command` — put everything back to factory: stock launcher and apps on, guard off, custom app removed, restart.
 - `Diagnose TV.command` — read-only; saves `diag.txt` for Claude to read if something misbehaves.
-- `Home.apk` — the built app (v6.1). `_archive/Home v3.apk` is the version before the phone remote.
+- `Home.apk` — the built app (v6.2). `_archive/Home v3.apk` is the version before the phone remote.
 - `Home source/` — the app's source code. Rebuild with `Home source/build.sh`.
   **Keep `home.keystore`**: the TV only accepts updates signed with the same key.
 - `disabled.txt` / `removed.txt` / `packages-before.txt` — what was turned off, for Undo.

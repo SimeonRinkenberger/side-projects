@@ -1,12 +1,15 @@
 import SwiftUI
 
 struct SettingsView: View {
+    /// A key from another phone's code, waiting for a yes.
+    @Binding var offered: String?
     @Environment(\.dismiss) private var dismiss
     @State private var key = ""
     @State private var hasKey = Settings.claudeKey != nil
     @State private var address = Settings.tvAddress
     @State private var site = Settings.siteSearch
     @State private var checking = false
+    @State private var sharing: String?
     @State private var results: [(ok: Bool, text: String)] = []
 
     var body: some View {
@@ -15,13 +18,14 @@ struct SettingsView: View {
                 Section {
                     if hasKey {
                         LabeledContent("Claude key", value: "Saved")
+                        SwiftUI.Button("Share with another phone") { Task { if await KeyCode.ownerIsHere() { sharing = Settings.claudeKey } } }
                         SwiftUI.Button("Remove key", role: .destructive) { Settings.claudeKey = nil; hasKey = false }
                     } else {
                         SecureField("Paste your key", text: $key).accessibilityLabel("Claude key").textInputAutocapitalization(.never).autocorrectionDisabled()
                         Link("Get a key from the Claude Console", destination: URL(string: "https://platform.claude.com/keys/api-keys")!)
                     }
                 } header: { Text("Claude") } footer: {
-                    Text("Stays in this phone's Keychain. Pause, volume, Home and Back work without it.")
+                    Text(hasKey ? "Stays in this phone's Keychain unless you share it." : "Or scan it from a phone that has one: there, open Couch's settings and tap Share with another phone. Pause, volume, Home and Back work without a key.")
                 }
                 Section {
                     TextField("192.168.1.20:8080", text: $address).accessibilityLabel("TV address").keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -48,6 +52,11 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { SwiftUI.Button("Done") { save(); dismiss() } } }
             .onDisappear(perform: save)
+            .sheet(isPresented: Binding { sharing != nil } set: { if !$0 { sharing = nil } }) { ShareKeyView(key: sharing ?? "") }
+            .alert("Use the Claude key you scanned?", isPresented: Binding { offered != nil } set: { if !$0 { offered = nil } }, presenting: offered) { k in
+                SwiftUI.Button("Use this key") { key = ""; Settings.claudeKey = k; hasKey = Settings.claudeKey != nil; Task { await check() } }
+                SwiftUI.Button("Cancel", role: .cancel) {}
+            } message: { _ in Text((hasKey ? "It replaces the key on this phone. " : "") + "Only say yes if you just scanned it from someone you know.") }
         }
         .tint(.ember)
     }
